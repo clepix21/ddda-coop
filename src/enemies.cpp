@@ -320,6 +320,9 @@ void field_origin_pass()
             logf("field: cell origin in uWaterReflectionMap %08X (global %08X, vtable %08X)", unsigned(q), unsigned(g), unsigned(vt));
             return;
         }
+        // the right class, not readable yet (an area loading): never rejected. It was, and then never found
+        // again: no cell origin after a jump from Gran Soren to the open world (bandit runs 2026-12-01)
+        continue;
     reject:
         if (n_rejected < 64)
             rejected[n_rejected++] = vt;
