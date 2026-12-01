@@ -4127,9 +4127,11 @@ uintptr_t enemy_net_after_finalize(EnemySlot &slot, int i)
     // holder), its +0x40 is relative to them: a bandit held here was "31137 u from the host" at y -185 and got
     // the host's place written over it (issue #10 bandit run 2026-12-01). Hanging from a ledge here (cPlCliffHang*:
     // a bandit climbing), its +0x40 is no place either: (-10000, -29, -59985), z -60083, then 60000-72000 u "far"
-    // from the host every time in the bandit runs (2026-12-01 02:55): left to the climb until it ends
+    // from the host every time in the bandit runs (2026-12-01 02:55): left to the climb until it ends. The same for
+    // a monster climbing (a goblin in cEmActJumpClimb was 2290 u under the host's place, cassardis GOG 2026-12-01)
+    const char *an = g_shared ? action_name(em) : "";
     if (g_shared && (game::at<uintptr_t>(em, 0x2104) || carried_here(em) || holder_of(em) ||
-                     strncmp(action_name(em), "cPlCliffHang", 12) == 0)) {
+                     strstr(an, "CliffHang") || strstr(an, "Climb"))) {
         LeaveCriticalSection(&g_enemy_lock);
         return pending_death;
     }
