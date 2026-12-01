@@ -22,6 +22,7 @@
 #include "mod.h"
 
 namespace {
+volatile LONG g_stagejump = 0;      // stagejump (tests): (stage << 8) | point to jump to on the game thread, 0 = none
 volatile LONG g_rebuild_who = -2;   // rebuild (tests): the character to rebuild on the game thread, -2 = none
 std::vector<uint32_t> g_snaps[3];  // snapg / diffg (tests)
 std::vector<uint32_t> g_snap_objs; // the globals whose objects the snapshots hold
@@ -35,6 +36,7 @@ struct Goto {
     int attempt;
     DWORD check_at, hold_until;
     float last_x, last_z;
+    uintptr_t follow; // echase (tests): the enemy chased, its place taken again every frame
 };
 const float kTryOffsets[] = {60, -60, 120, -120, 170, 30, -30, 90, -90};
 Goto g_goto = {};
@@ -46,7 +48,7 @@ void goto_start(float x, float z, float r, unsigned timeout, bool world)
     float p[3] = {x, 0.f, z};
     if (!world)
         field_to_world(p);
-    g_goto = {true, p[0], p[2], r, GetTickCount() + timeout, 0, 0, GetTickCount() + 600, 0, 0, 0};
+    g_goto = {true, p[0], p[2], r, GetTickCount() + timeout, 0, 0, GetTickCount() + 600, 0, 0, 0, 0};
 }
 long g_lines_done = 0;
 char g_queue[256][128];
@@ -197,18 +199,20 @@ void run_line(const char *line)
             logf("bridge: pawngoto %u at (%.0f, %.0f)", slot, x, z);
         }
         _snprintf(g_current, sizeof g_current, "pawngoto %u", slot);
-    } else if (sscanf(line, "enear %f %u", &r, &timeout) == 2) {
+    } else if (bool chase = strncmp(line, "echase ", 7) == 0; (chase ? sscanf(line, "echase %f %u", &r, &timeout)
+                                                                      : sscanf(line, "enear %f %u", &r, &timeout)) == 2) {
         // enear <r> <ms> [max]: walk to the nearest living enemy within max u (default 1000; a far
         // one led the Arisen off a ledge, 2026-10-27 11:46) (tests that need kills)
         float max_d = 1000;
-        sscanf(line, "enear %*f %*u %f", &max_d);
+        char only[24] = {}; // enear <r> <ms> <max> <class>: that class only (issue #10: a bandit, uHumanEnemy)
+        sscanf(line + (chase ? 7 : 6), "%*f %*u %f %23s", &max_d, only);
         EnemySlot list[128];
         int n = enemies_snapshot(list, 128), best = -1;
         uintptr_t me = possess_arisen();
         float bd = max_d * max_d;
         for (int k = 0; me && k < n; ++k) {
             float *hp = list[k].died ? nullptr : enemies_hp(list[k].ptr);
-            if (!hp || hp[0] <= 0)
+            if (!hp || hp[0] <= 0 || (only[0] && strcmp(list[k].name, only) != 0))
                 continue;
             float dx = game::at<float>(list[k].ptr, 0x40) - game::at<float>(me, 0x40);
             float dz = game::at<float>(list[k].ptr, 0x48) - game::at<float>(me, 0x48);
@@ -221,7 +225,9 @@ void run_line(const char *line)
             x = game::at<float>(list[best].ptr, 0x40);
             z = game::at<float>(list[best].ptr, 0x48);
             goto_start(x, z, r, timeout, false);
-            logf("bridge: enear #%d %s at (%.0f, %.0f)", list[best].index, list[best].name, x, z);
+            if (chase) // echase: the same, following the enemy where it goes (issue #10: a bandit to grab)
+                g_goto.follow = list[best].ptr;
+            logf("bridge: %s #%d %s at (%.0f, %.0f)", chase ? "echase" : "enear", list[best].index, list[best].name, x, z);
         }
         _snprintf(g_current, sizeof g_current, "enear");
     } else if (strncmp(line, "watch ", 6) == 0) { // watch <arisen|pawn> <offset hex> <count>
@@ -1212,6 +1218,11 @@ void run_line(const char *line)
     } else if (strncmp(line, "setinfo", 7) == 0) { // setinfo: each enemy's layout entry pointers (issue #6)
         enemies_setinfo_scan();
         _snprintf(g_current, sizeof g_current, "setinfo");
+    } else if (int sj_to = 0, sj_point = 0; sscanf(line, "stagejump %d %d", &sj_to, &sj_point) == 2) {
+        // stagejump <stage> <point>: an area change the way the guests follow the host (tests: the bandits of
+        // stage 100 point 7, issue #10, no test save near them)
+        g_stagejump = (LONG(sj_to) << 8) | (sj_point & 0xFF); // done on the game thread
+        _snprintf(g_current, sizeof g_current, "stagejump %d %d", sj_to, sj_point);
     } else if (strncmp(line, "where", 5) == 0) { // where: the Arisen's position
         if (uintptr_t a = possess_arisen())
             logf("bridge: where %.0f %.0f %.0f", game::at<float>(a, 0x40), game::at<float>(a, 0x44), game::at<float>(a, 0x48));
@@ -1415,6 +1426,15 @@ void steer()
         return;
     float wp[3] = {ax, 0.f, az}; // compared with the target in world places
     field_to_world(wp);
+    if (g_goto.follow) { // echase: where the chased enemy is now, while it lives
+        const float *hp = enemies_hp(g_goto.follow);
+        if (hp && hp[0] > 0) {
+            float ep[3] = {game::at<float>(g_goto.follow, 0x40), 0.f, game::at<float>(g_goto.follow, 0x48)};
+            field_to_world(ep);
+            g_goto.x = ep[0];
+            g_goto.z = ep[2];
+        }
+    }
     ax = wp[0];
     az = wp[2];
     float dx = g_goto.x - ax, dz = g_goto.z - az, d = std::sqrt(dx * dx + dz * dz);
@@ -1549,6 +1569,8 @@ void bridge_game_tick()
         else
             game::at<uint32_t>(g_poke_addr, 0) = g_poke_val;
     }
+    if (LONG sj = InterlockedExchange(&g_stagejump, 0))
+        logf("bridge: stagejump %ld %ld: %s", sj >> 8, sj & 0xFF, net_stage_jump(int32_t(sj >> 8), int32_t(sj & 0xFF)) ? "asked" : "refused");
     LONG who = InterlockedExchange(&g_rebuild_who, -2);
     if (who < -1 || who >= kPawns)
         return;

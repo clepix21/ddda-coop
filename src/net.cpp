@@ -63,7 +63,8 @@ enum MsgType : uint8_t { MSG_INPUT = 1, MSG_SNAP = 2, MSG_ENEMIES = 3, MSG_SAVE_
                        MSG_PROGRESS = 7, MSG_PROGRESS_ACK = 8, MSG_PSTATE = 9, MSG_LOOT = 10, MSG_FLAGS = 11, MSG_REVIVE = 12, MSG_QUEST = 13,
                        MSG_AREA_ENEMIES = 14, MSG_PING = 15, MSG_PONG = 16, MSG_EVENT = 17, MSG_OBJECTS = 18,
                        MSG_LOTTERY = 19, // 0.11.1; an older version drops a type it does not know
-                       MSG_HIT = 20 }; // 0.11.2: a guest's own hit on a host enemy
+                       MSG_HIT = 20,   // 0.11.2: a guest's own hit on a host enemy
+                       MSG_LOTTERY_AREAS = 21 }; // 0.11.3: the areas' random-spawn steps (lottery.cpp)
 
 constexpr uintptr_t kYawA = 0x2578, kYawB = 0x257C, kYawC = 0x2654; // facing angle (radians)
 constexpr uintptr_t kAimPitch = 0x32D4; // aim pitch (radians) while aiming a bow or a staff (bridge chdiff, 2026-11-17)
@@ -250,6 +251,13 @@ struct LotteryMsg { // host -> guests every 2 s: its lottery counter (lottery.cp
     Header h;
     uint32_t counter;
 };
+struct LotteryAreasMsg { // host -> guests every 2 s: its areas' list; guest -> host: an area it drew in first
+    Header h;
+    uint8_t count;
+    uint8_t pad[3];
+    struct { int32_t stage; uint32_t step; } a[16];
+};
+constexpr int lottery_areas_size(int count) { return int(offsetof(LotteryAreasMsg, a) + count * 8); }
 struct HitMsg { // guest -> host: its Arisen hit this host enemy (host slot, its spawn entry) for `dmg`
     Header h;
     uint8_t host_slot;
@@ -2273,6 +2281,11 @@ void receive_all()
         } else if (h->type == MSG_LOTTERY && n == int(sizeof(LotteryMsg))) {
             if (g_role == NET_GUEST && g_shared)
                 lottery_host_counter(reinterpret_cast<LotteryMsg *>(buf)->counter);
+        } else if (h->type == MSG_LOTTERY_AREAS && n >= lottery_areas_size(0)) {
+            auto m = reinterpret_cast<LotteryAreasMsg *>(buf);
+            if (g_shared && m->count <= 16 && n == lottery_areas_size(m->count))
+                for (int a = 0; a < m->count; ++a)
+                    lottery_area_received(m->a[a].stage, m->a[a].step, g_role == NET_GUEST);
         } else if (h->type == MSG_HIT && n == int(sizeof(HitMsg))) {
             if (g_role == NET_HOST && g_shared)
                 enemy_net_hit_received(k, *reinterpret_cast<HitMsg *>(buf));
@@ -3027,6 +3040,31 @@ DWORD WINAPI net_thread(LPVOID)
                 lm.h = {kMagic, MSG_LOTTERY, ++g_seq};
                 lm.counter = c;
                 send_raw(&lm, sizeof lm);
+            }
+            LotteryAreasMsg am = {}; // and its areas' list (an older guest drops it: 5-minute steps there)
+            int32_t st[16];
+            uint32_t sp[16];
+            am.count = uint8_t(lottery_areas_take(st, sp, 16, true));
+            if (am.count) {
+                am.h = {kMagic, MSG_LOTTERY_AREAS, ++g_seq};
+                for (int a = 0; a < am.count; ++a)
+                    am.a[a] = {st[a], sp[a]};
+                send_raw(&am, lottery_areas_size(am.count));
+            }
+        }
+        // guest: the areas it drew in, for the host's list (the first draw there sets the area's step)
+        static DWORD lot_tell_next = 0;
+        if (g_shared && g_role == NET_GUEST && (!lot_tell_next || int(now - lot_tell_next) >= 0)) {
+            lot_tell_next = (now + 250) | 1;
+            int32_t st[16];
+            uint32_t sp[16];
+            LotteryAreasMsg am = {};
+            am.count = uint8_t(lottery_areas_take(st, sp, 16, false));
+            if (am.count) {
+                am.h = {kMagic, MSG_LOTTERY_AREAS, ++g_seq};
+                for (int a = 0; a < am.count; ++a)
+                    am.a[a] = {st[a], sp[a]};
+                send_raw(&am, lottery_areas_size(am.count));
             }
         }
         if (int(now - next_send) >= 0) {
@@ -3880,8 +3918,13 @@ uintptr_t enemy_net_after_finalize(EnemySlot &slot, int i)
         LeaveCriticalSection(&g_enemy_lock);
         // a guest's own hits on it (MSG_HIT): the game's damage function, its death with it at 0 HP
         if (forwarded > 0.f && !slot.died && g_role == NET_HOST) {
+            const float *hp = enemies_hp(em);
+            float before = hp ? hp[0] : -1.f;
             enemies_apply_damage(em, forwarded);
             ++g_hits_applied;
+            if (g_hits_applied <= 40)
+                logf("net: hits: enemy #%d %s took the guest's %.1f: HP %.1f -> %.1f", i, slot.name, forwarded, before,
+                     hp ? hp[0] : -1.f);
         }
         return pending_death;
     }
@@ -4080,7 +4123,13 @@ uintptr_t enemy_net_after_finalize(EnemySlot &slot, int i)
         return pending_death;
     }
     f.unpaired_since = 0;
-    if (g_shared && (game::at<uintptr_t>(em, 0x2104) || carried_here(em))) { // held, lifted or carried here: it goes with its hands
+    // held, lifted or carried here: it goes with its hands. Held by a pawn or the Arisen here (+0x30 = the
+    // holder), its +0x40 is relative to them: a bandit held here was "31137 u from the host" at y -185 and got
+    // the host's place written over it (issue #10 bandit run 2026-12-01). Hanging from a ledge here (cPlCliffHang*:
+    // a bandit climbing), its +0x40 is no place either: (-10000, -29, -59985), z -60083, then 60000-72000 u "far"
+    // from the host every time in the bandit runs (2026-12-01 02:55): left to the climb until it ends
+    if (g_shared && (game::at<uintptr_t>(em, 0x2104) || carried_here(em) || holder_of(em) ||
+                     strncmp(action_name(em), "cPlCliffHang", 12) == 0)) {
         LeaveCriticalSection(&g_enemy_lock);
         return pending_death;
     }
@@ -4092,6 +4141,10 @@ uintptr_t enemy_net_after_finalize(EnemySlot &slot, int i)
         }
     }
     EnemyState s = g_enemy_state[f.host_slot];
+    // the jump guard below compares world places: places here shift by 10000 u when this game's Arisen crosses
+    // a cell edge of the open world, and it held every enemy back 1.5 s then (bandit run 2026-12-01)
+    float wpos[3];
+    memcpy(wpos, s.pos, sizeof wpos);
     field_to_local(s.pos); // the host's place, in this game's cell
     float *pos = reinterpret_cast<float *>(em + 0x40);
     // a host place more than 2000 u from the last one taken, within a moment: not a walk (an older host
@@ -4101,7 +4154,7 @@ uintptr_t enemy_net_after_finalize(EnemySlot &slot, int i)
         static float took[kEnemySlots][3] = {};
         static DWORD took_at[kEnemySlots] = {}, odd_since[kEnemySlots] = {};
         int hk = f.host_slot;
-        float jx = s.pos[0] - took[hk][0], jy = s.pos[1] - took[hk][1], jz = s.pos[2] - took[hk][2];
+        float jx = wpos[0] - took[hk][0], jy = wpos[1] - took[hk][1], jz = wpos[2] - took[hk][2];
         bool jump = took_at[hk] && now - took_at[hk] < 1000 && f.paired_to == hk + 1 &&
                     !(jx * jx + jy * jy + jz * jz < 2000.f * 2000.f);
         if (jump && !odd_since[hk])
@@ -4118,7 +4171,7 @@ uintptr_t enemy_net_after_finalize(EnemySlot &slot, int i)
             return pending_death;
         }
         odd_since[hk] = 0;
-        memcpy(took[hk], s.pos, sizeof took[hk]);
+        memcpy(took[hk], wpos, sizeof took[hk]);
         took_at[hk] = now | 1;
     }
     float dx = s.pos[0] - pos[0], dy = s.pos[1] - pos[1], dz = s.pos[2] - pos[2];
@@ -4132,9 +4185,11 @@ uintptr_t enemy_net_after_finalize(EnemySlot &slot, int i)
         static DWORD next_far_log = 0;
         if (!next_far_log || int(now - next_far_log) >= 0) {
             next_far_log = (now + 500) | 1;
-            logf("net: enemy #%d %s far from host #%d: %.0f u (here (%.0f, %.0f, %.0f), host (%.0f, %.0f, %.0f), host state %lu ms old)",
+            logf("net: enemy #%d %s far from host #%d: %.0f u (here (%.0f, %.0f, %.0f), host (%.0f, %.0f, %.0f), host state %lu ms old; "
+                 "here +30 %08X +2104 %08X, %s)",
                  i, slot.name, f.host_slot, err, pos[0], pos[1], pos[2], s.pos[0], s.pos[1], s.pos[2],
-                 now - g_enemy_tick[f.host_slot]);
+                 now - g_enemy_tick[f.host_slot], unsigned(game::at<uintptr_t>(em, 0x30)),
+                 unsigned(game::at<uintptr_t>(em, 0x2104)), action_name(em));
         }
     }
     LeaveCriticalSection(&g_enemy_lock);

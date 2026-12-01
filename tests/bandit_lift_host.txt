@@ -1,0 +1,90 @@
+# Issue #10 bug 1 repro, host (saves/ocean.sav, where the open world's cell origin is found): jump to stage 100
+# point 7 (the issue's host entered there from Gran Soren), walk its logged way (world places: its places here
+# with its cell shifts, origin (-20000, -50000) at point 7) to the bandits it lifted (group 82, about world
+# (10300..14000, 59900..62300)), then grab the nearest bandit (RT; no X: it draws the weapon, and RT then no longer grabs), walk with it, let go; ten tries.
+wait 8000
+stagejump 100 7
+wait 25000
+where
+wgoto 26113 59623 250 25000
+where
+wgoto 24813 60639 250 25000
+where
+wgoto 23102 62319 250 25000
+where
+wgoto 21846 64154 250 25000
+where
+wgoto 20847 65459 250 25000
+where
+wgoto 19201 67286 250 25000
+where
+wgoto 19132 65934 250 25000
+where
+wgoto 17955 62633 250 25000
+where
+wgoto 15710 60936 250 25000
+where
+wgoto 15753 60833 250 25000
+where
+echase 90 6000 4000 uHumanEnemy
+pad 0 0 0 0 0 0 0 255 1200
+actname
+pad 0 0 0 20000 0 0 0 255 2000
+actname
+wait 2000
+echase 90 6000 4000 uHumanEnemy
+pad 0 0 0 0 0 0 0 255 1200
+actname
+pad 0 0 0 20000 0 0 0 255 2000
+actname
+wait 2000
+echase 90 6000 4000 uHumanEnemy
+pad 0 0 0 0 0 0 0 255 1200
+actname
+pad 0 0 0 20000 0 0 0 255 2000
+actname
+wait 2000
+echase 90 6000 4000 uHumanEnemy
+pad 0 0 0 0 0 0 0 255 1200
+actname
+pad 0 0 0 20000 0 0 0 255 2000
+actname
+wait 2000
+echase 90 6000 4000 uHumanEnemy
+pad 0 0 0 0 0 0 0 255 1200
+actname
+pad 0 0 0 20000 0 0 0 255 2000
+actname
+wait 2000
+echase 90 6000 4000 uHumanEnemy
+pad 0 0 0 0 0 0 0 255 1200
+actname
+pad 0 0 0 20000 0 0 0 255 2000
+actname
+wait 2000
+echase 90 6000 4000 uHumanEnemy
+pad 0 0 0 0 0 0 0 255 1200
+actname
+pad 0 0 0 20000 0 0 0 255 2000
+actname
+wait 2000
+echase 90 6000 4000 uHumanEnemy
+pad 0 0 0 0 0 0 0 255 1200
+actname
+pad 0 0 0 20000 0 0 0 255 2000
+actname
+wait 2000
+echase 90 6000 4000 uHumanEnemy
+pad 0 0 0 0 0 0 0 255 1200
+actname
+pad 0 0 0 20000 0 0 0 255 2000
+actname
+wait 2000
+echase 90 6000 4000 uHumanEnemy
+pad 0 0 0 0 0 0 0 255 1200
+actname
+pad 0 0 0 20000 0 0 0 255 2000
+actname
+wait 2000
+where
+wait 15000

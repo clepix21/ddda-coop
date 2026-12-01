@@ -12,6 +12,10 @@
 // the game reads it into): the seed is made from the area and the host's counter in 5-minute steps, the guest
 // adding the gap the host's MSG_LOTTERY tells it. Draws in the same area within the same 5 minutes give the same
 // spawns in every game. Solo: the game's own value.
+//
+// 0.11.3: an area keeps the 5-minute step of its first draw (the areas' list): two players entering an area 10 minutes
+// apart got other monsters. The host keeps the list and sends it (MSG_LOTTERY_AREAS); a guest drawing first in an
+// area tells the host its step, which the host takes when it has none. An area not drawn in for 30 minutes draws anew.
 #include <windows.h>
 
 #include <cstdint>
@@ -41,6 +45,66 @@ volatile LONG g_gap = 0;          // the host's counter minus this game's (guest
 volatile LONG g_gap_known = 0;
 volatile LONG g_draws = 0;
 
+// the areas' list: an area's 5-minute step, kept while it is drawn in at least every 30 minutes
+constexpr DWORD kAreaKeepMs = 30u * 60u * 1000u;
+struct Area {
+    int32_t stage;
+    uint32_t step;
+    DWORD used;  // last draw or word about it (0 = free)
+    bool tell;   // to send: the host's list changed / this guest's own step for the host
+};
+Area g_areas[32];
+CRITICAL_SECTION g_area_lock;
+volatile LONG g_area_lock_ready = 0;
+void area_lock()
+{
+    if (InterlockedCompareExchange(&g_area_lock_ready, 1, 0) == 0) {
+        InitializeCriticalSection(&g_area_lock);
+        InterlockedExchange(&g_area_lock_ready, 2);
+    }
+    while (g_area_lock_ready != 2)
+        Sleep(0);
+    EnterCriticalSection(&g_area_lock);
+}
+// the entry for that stage, or a free / the oldest one made over for it (under the lock)
+Area &area_slot(int32_t stage, DWORD now, bool &found)
+{
+    Area *oldest = &g_areas[0];
+    for (Area &a : g_areas) {
+        if (a.used && a.stage == stage && now - a.used < kAreaKeepMs) {
+            found = true;
+            return a;
+        }
+        if (!a.used || now - a.used >= kAreaKeepMs)
+            oldest = &a, oldest->used = 0;
+        else if (oldest->used && int(a.used - oldest->used) < 0)
+            oldest = &a;
+    }
+    found = false;
+    *oldest = {stage, 0, 0, false};
+    return *oldest;
+}
+// the step a draw in that area uses: the list's, else this one (now) and the area goes on the list
+uint32_t area_step(int32_t stage, uint32_t step_now)
+{
+    DWORD now = GetTickCount() | 1;
+    area_lock();
+    bool found = false;
+    Area &a = area_slot(stage, now, found);
+    if (!found) {
+        a.step = step_now;
+        a.tell = true;
+    } else if (net_role() == NET_GUEST) {
+        a.tell = true; // the host keeps the area on its list while guests draw there
+    }
+    a.used = now;
+    uint32_t step = a.step;
+    LeaveCriticalSection(&g_area_lock);
+    if (!found)
+        logf("lottery: area %d on the list with step %u", int(stage), step);
+    return step;
+}
+
 uint32_t mix(uint32_t x)
 {
     x ^= x >> 16;
@@ -64,13 +128,14 @@ uint32_t lottery_seed(uint32_t base, uint32_t site)
     if (net_role() == NET_GUEST)
         host = own + uint32_t(g_gap); // 0 until the host's counter came: then the guest's own steps
     int32_t stage = net_my_stage();
-    uint32_t seed = mix(host / 300u * 0x9E3779B9u ^ uint32_t(stage) * 0x85EBCA6Bu ^ site * 0xC2B2AE35u);
+    uint32_t step = area_step(stage, host / 300u);
+    uint32_t seed = mix(step * 0x9E3779B9u ^ uint32_t(stage) * 0x85EBCA6Bu ^ site * 0xC2B2AE35u);
     if (seed == 0 || seed == 0xFFFFFFFFu)
         seed = 1;
     LONG n = InterlockedIncrement(&g_draws);
     if (n <= 200)
-        logf("lottery: %s draw in stage %d: counter %u (host %u%s) -> seed %08X", kSites[site < 3 ? site : 0].where, int(stage),
-             own, host, net_role() == NET_GUEST && !g_gap_known ? ", gap not known yet" : "", seed);
+        logf("lottery: %s draw in stage %d: counter %u (host %u%s), step %u -> seed %08X", kSites[site < 3 ? site : 0].where,
+             int(stage), own, host, net_role() == NET_GUEST && !g_gap_known ? ", gap not known yet" : "", step, seed);
     return seed;
 }
 }
@@ -199,4 +264,42 @@ void lottery_host_counter(uint32_t host)
     LONG was = InterlockedExchange(&g_gap, gap);
     if (!InterlockedExchange(&g_gap_known, 1) || (was != gap && (was - gap > 2 || gap - was > 2)))
         logf("lottery: the host's counter %u, this game's %u: gap %ld", host, own, long(gap));
+}
+
+// The areas' list for the network (net thread). Host: every live entry when `all`, else only those changed; guest:
+// its own steps to tell the host. Returns how many were written.
+int lottery_areas_take(int32_t *stage, uint32_t *step, int max, bool all)
+{
+    DWORD now = GetTickCount() | 1;
+    int n = 0;
+    area_lock();
+    for (Area &a : g_areas)
+        if (n < max && a.used && now - a.used < kAreaKeepMs && (all || a.tell)) {
+            stage[n] = a.stage;
+            step[n] = a.step;
+            a.tell = false;
+            ++n;
+        }
+    LeaveCriticalSection(&g_area_lock);
+    return n;
+}
+
+// Net thread: an area's step came. On a guest from the host's list: that one from now on. On the host from a guest
+// (it drew first there): taken when the host has none, the area kept on the list either way.
+void lottery_area_received(int32_t stage, uint32_t step, bool from_host)
+{
+    DWORD now = GetTickCount() | 1;
+    area_lock();
+    bool found = false;
+    Area &a = area_slot(stage, now, found);
+    uint32_t was = a.step;
+    if (!found || from_host)
+        a.step = step;
+    if (!found && !from_host)
+        a.tell = true; // the host's list changed: to every guest
+    a.used = now;
+    LeaveCriticalSection(&g_area_lock);
+    if (!found || was != step)
+        logf("lottery: area %d: step %u from %s%s", int(stage), step, from_host ? "the host's list" : "a guest",
+             found && !from_host ? " (the host's own step kept)" : "");
 }

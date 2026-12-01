@@ -1,0 +1,5 @@
+# Guest (issue #10, bug 1): to stage 100 point 7 with the host (each player roams freely), then stays.
+wait 3000
+stagejump 100 7
+wait 25000
+where

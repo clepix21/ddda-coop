@@ -1,0 +1,12 @@
+# Probe (issue #10, bug 1): jump to stage 100 point 7 (the issue's host entered the open world there from Gran
+# Soren before lifting bandits), walk the start of its path, log the place and the open world's cell origin.
+wait 3000
+stagejump 100 7
+wait 25000
+where
+goto 6113 9623 60 6000
+where
+goto 5400 9950 60 8000
+where
+wait 3000
+where

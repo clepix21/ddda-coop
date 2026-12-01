@@ -1,0 +1,6 @@
+# Random spawns, an area entered late (0.11.3, the areas' list): the host goes to the underground (stage 600) at once,
+# the guest 5.5 minutes later; both must draw with the same seed (the 5-minute steps alone gave other monsters).
+wait 3000
+stagejump 600 0
+wait 60000
+where

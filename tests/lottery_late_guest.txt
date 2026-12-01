@@ -1,0 +1,6 @@
+# Random spawns, an area entered late, guest: stays in Gran Soren 5.5 minutes, then goes to the underground (stage 600)
+# where the host went at once.
+wait 333000
+stagejump 600 0
+wait 40000
+where

@@ -43,6 +43,16 @@ void __stdcall hk_hit_apply(uintptr_t owner, uintptr_t hit, uint32_t flag)
 {
     uintptr_t prev = t_attacker;
     t_attacker = hit ? game::at<uintptr_t>(hit, 0x50) : 0;
+    // host: a hit by the pawn showing a guest that sends its own hits (MSG_HIT) is dropped here, before the game
+    // applies it: dropped later (no HP taken, even run with no damage) a small monster still died in the same
+    // millisecond (guest hits suite 2026-12-01 03:02:33, #8 #6 #9): the game picks the death in this function.
+    // The damage object's +0xCCC is the character hit (0x10E0 before it, seen 2026-12-01); +4 clear = no hit,
+    // the function's own first test.
+    if (t_attacker && hit && game::at<uint8_t>(hit, 4) && enemy_net_puppet_hit(t_attacker, game::at<uintptr_t>(owner, 0xCCC))) {
+        game::at<uint8_t>(hit, 4) = 0;
+        t_attacker = prev;
+        return;
+    }
     g_hit_orig(owner, hit, flag);
     t_attacker = prev;
 }
@@ -73,8 +83,8 @@ extern "C" bool __cdecl enemies_damage_filter(uintptr_t entry, float *dmg)
     }
     if (ch && revive_on_damage(ch, dmg)) // shared world: down instead of dead (revive.cpp)
         return true;
-    if (ch && enemy_net_puppet_hit(t_attacker, ch)) // host: that guest's own hit comes over the network
-        return true;
+    if (ch && enemy_net_puppet_hit(t_attacker, ch)) // host: that guest's own hit comes over the network (most are
+        return true;                                // dropped earlier, in hk_hit_apply)
     if (!ch || !enemy_net_block_damage(ch))
         return false;
     if (dmg && t_attacker && t_attacker == possess_arisen()) // guest: its own hit counts on the host

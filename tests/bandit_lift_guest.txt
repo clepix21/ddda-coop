@@ -1,0 +1,49 @@
+# Issue #10 bug 1 repro, guest (saves/ocean.sav): jump to stage 100 point 7 with the host (each player roams
+# freely), then keep next to the pawn showing the host (pawn 1) on its way to the bandits and while it lifts them.
+wait 8000
+stagejump 100 7
+wait 25000
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500
+pawngoto 1 250 12000
+wait 500

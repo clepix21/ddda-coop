@@ -39,6 +39,14 @@ dropped = last_int(host, r"(\d+) hits of their pawns dropped")
 print(f"info  hits of the pawn showing the guest dropped on the host: {dropped}")
 hp_by_pawn = [ln for ln in host if re.search(r"enemies: hit [\d.]+ on \S+ \(\w+\) by pawn \d", ln)]
 print(f"info  host: hits by a pawn among its first 40 hits: {len(hp_by_pawn)}")
+# once a guest sends its hits, the pawn showing it lands none on the host's enemies (dropped in hk_hit_apply,
+# before the game applies them: dropped later, a small monster still died in the same millisecond, 2026-12-01)
+first = next((i for i, ln in enumerate(host) if re.search(r"net: hits: guest on pawn \d", ln)), None)
+pawn = re.search(r"guest on pawn (\d)", host[first])[1] if first is not None else None
+landed = [ln for ln in host[first:] if pawn and re.search(rf"enemies: hit [\d.]+ on other \(\w+\) by pawn {pawn}", ln)] if first is not None else []
+check(first is not None and not landed, f"after the guest's first sent hit, the pawn showing it landed no hit on an enemy ({len(landed)}: {[ln[:60] for ln in landed[:3]]})")
+took = [ln for ln in host if "took the guest's" in ln]
+print(f"info  forwarded hits taken: {[ln[13:] for ln in took[:4]]}")
 died = [ln for ln in host if re.search(r"enemy: died #\d+ uEm", ln)]
 print(f"info  host enemy deaths: {len(died)}")
 check(not any("crash?" in ln for ln in host + guest), "no crash")

@@ -1,0 +1,9 @@
+# Probe (issue #10, bug 1): from ocean.sav (stage 100, where the cell origin is found), jump to stage 100 point 7
+# and log the place there with its cell origin (to turn the issue's places into world places).
+wait 8000
+where
+stagejump 100 7
+wait 25000
+where
+wait 10000
+where
