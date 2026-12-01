@@ -1,8 +1,8 @@
-DDDA Coop 0.11.2 (alpha) - online co-op for Dragon's Dogma: Dark Arisen (Steam or GOG, 2 to 4 players)
+DDDA Coop 0.11.3 (alpha) - online co-op for Dragon's Dogma: Dark Arisen (Steam or GOG, 2 to 4 players)
 =======================================================================================================
 
 Each player needs the game (Steam or GOG, current version) on their own PC, and this same mod
-version (0.11.2).
+version (0.11.3).
 - Steam: guests must be Steam friends with the host. No IP address or port to set.
 - GOG: players join by IP address (direct IP, UDP port 27101). See "GOG and direct IP" below.
 
@@ -57,6 +57,22 @@ Good to know
 ------------
 - Alpha: keep copies of your saves.
 - If the game folder already has another dinput8.dll (another mod), it is not replaced: remove it first.
+
+What's new in 0.11.3
+--------------------
+- Fixed (issue #10): small monsters could be killed by the host's copy of a guest. When a guest sends
+  their own hits, the hits of that copy are now dropped on the host's side.
+- Fixed (issue #10): two players entering the same area more than about five minutes apart could get
+  different monsters. The host now keeps, for each area, the draw of the first entry, as long as
+  someone enters it at least every 30 minutes.
+- Fixed: on a guest's screen, a bandit hanging from a ledge or climbing, or held by a pawn, could be
+  sent far away. The guest's game now handles these moves itself.
+- Fixed: monsters could freeze for about 1.5 s on a guest's screen when the guest crossed from one
+  part of the open world to the next.
+- Checked with real bandits: a bandit lifted and thrown by the host stays in the host's hands on the
+  guests' screens.
+- Players with 0.11.2 and 0.11.3 can still play together; the same monsters for late arrivals need
+  0.11.3 for the host and that guest.
 
 What's new in 0.11.2
 --------------------
