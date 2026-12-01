@@ -15,6 +15,11 @@ $run = & (Join-Path $tools "run_pair.ps1") -Seconds 410 -OutDir $out -Shots $sho
     -GuestIni (@("p2_pad=1", "idle_pad=3", "role=guest", "port=27101", "bridge=1", "shared_world=1", "transport=udp", "peer=127.0.0.1", "test_save=J:\coop-test\saves\ocean.sav")) 2>$null
 $run | ForEach-Object { "   $_" }
 $checks = @(python -I (Join-Path $tools "check_lift.py") $out)
+$h = Get-Content (Join-Path $out "host.log") -ErrorAction SilentlyContinue
+# a lift of a bandit, not of the host's own pawn ("holding enemy -1": not in the enemy table; a run of 2026-12-01
+# lifted the main pawn, cmcId 0)
+$heldBandit = @($h | Select-String "holding enemy (\d+) \(cPlAct\w*Lift").Count
+$checks += $(if ($heldBandit -gt 0) { "PASS  the host lifted a bandit ($heldBandit samples)" } else { "FAIL  the host lifted a bandit (0 samples: no grab landed on one, or it lifted a pawn)" })
 $g = Get-Content (Join-Path $out "guest.log") -ErrorAction SilentlyContinue
 $bandits = @($g | Select-String "enemy: new #\d+ uHumanEnemy").Count
 $checks += $(if ($bandits -ge 5) { "PASS  the bandits spawned on the guest ($bandits)" } else { "FAIL  the bandits spawned on the guest ($bandits)" })
