@@ -89,7 +89,14 @@ LONG CALLBACK on_exception(EXCEPTION_POINTERS *e)
         return EXCEPTION_CONTINUE_SEARCH;
     uintptr_t base = 0;
     const char *m = module_of(e->ContextRecord->Eip, base);
-    if (!m || (_stricmp(m, "DDDA.exe") != 0 && _stricmp(m, "dinput8.dll") != 0))
+    // the mod by its own place, not its name: another mod's loader may load it as coop_dinput8.dll (Nexus, 2026-12)
+    static uintptr_t self = 0;
+    if (!self) {
+        MEMORY_BASIC_INFORMATION mbi = {};
+        if (VirtualQuery(reinterpret_cast<void *>(&on_exception), &mbi, sizeof mbi))
+            self = uintptr_t(mbi.AllocationBase);
+    }
+    if (!m || (_stricmp(m, "DDDA.exe") != 0 && base != self))
         return EXCEPTION_CONTINUE_SEARCH;
     InterlockedIncrement(&logged);
     char buf[1200];
