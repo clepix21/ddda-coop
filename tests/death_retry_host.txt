@@ -1,0 +1,27 @@
+# Death and retry, shared world (issue #11: "if i die, the last checkpoint loads with enemies respawned that
+# only one of us sees"), host (saves/ocean.sav): walks to the goblins west of Cassardis (the cassardis suite's
+# way), the guest goes down there, then the host: every player is down, the game's death; the host picks
+# "Réessayer" (A). Then the same way again to the goblins, and a dump of the enemies (compare with the guest).
+wait 5000
+wgoto 43000 134800 300 30000
+wgoto 40000 135300 300 30000
+wgoto 38200 135700 300 30000
+wgoto 37600 135800 200 20000
+wait 15000
+actc 0 cPlActDead
+wait 12000
+pad 0 1000 0 0 0 0 0 0 150
+wait 3000
+pad 0 1000 0 0 0 0 0 0 150
+wait 3000
+pad 0 1000 0 0 0 0 0 0 150
+wait 3000
+pad 0 1000 0 0 0 0 0 0 150
+wait 20000
+where
+wgoto 43000 134800 300 30000
+wgoto 40000 135300 300 30000
+wgoto 38200 135700 300 30000
+wgoto 37600 135800 200 20000
+wait 10000
+edump end

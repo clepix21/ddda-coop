@@ -1,0 +1,17 @@
+# Death and retry, shared world (issue #11), guest: walks the host's way, goes down at the goblins, waits for the
+# host's retry, then the same way again; dumps every enemy at the end.
+wait 8000
+wgoto 43000 134800 300 30000
+wgoto 40000 135300 300 30000
+wgoto 38200 135700 300 30000
+wgoto 37700 135900 250 20000
+wait 3000
+actc 0 cPlActDead
+wait 50000
+where
+wgoto 43000 134800 300 30000
+wgoto 40000 135300 300 30000
+wgoto 38200 135700 300 30000
+wgoto 37700 135900 250 20000
+wait 15000
+edump end
