@@ -221,11 +221,6 @@ bool live_readable(const void *p, size_t n)
 // The object holding the open world's cell origin: the uWaterReflectionMap (game.h kFieldOriginPos), found by
 // its class name among the objects the exe's globals point to (field_origin_scan), 0 until found or once gone.
 volatile uintptr_t g_wmap = 0, g_wmap_vt = 0;
-// one found while an area loads can be a map not built yet: the right class, but no cell origin in it, kept
-// for good (GOG, guest after a retry: "where origin (0, 0): none found", 0 enemy pairs; 2026-12-12). After 3 s
-// without an origin it is dropped and skipped by the next passes.
-volatile uintptr_t g_wmap_bad = 0;
-volatile DWORD g_wmap_bad_at = 0; // skipped 10 s only: its memory may hold the real map later
 
 uintptr_t field_origin_object()
 {
@@ -247,22 +242,6 @@ DWORD WINAPI field_origin_thread(void *)
 {
     for (;;) {
         Sleep(1000);
-        static int no_origin = 0;
-        float ox, oz;
-        // (0, 0) too: the open world's places are around (40000, 130000), and the stale map of the GOG retry
-        // kept (0, 0) while the host's real one said (-30000, -130000) (second run, 2026-12-12)
-        if (!field_origin_object() || (field_origin(ox, oz) && (ox != 0.f || oz != 0.f)))
-            no_origin = 0;
-        else if (++no_origin >= 3) {
-            static int logged = 0;
-            if (logged++ < 10) // a town's map may never have one: picked again every 13 s
-                logf("field: uWaterReflectionMap %08X has no cell origin after 3 s: dropped, looking again",
-                     unsigned(g_wmap));
-            g_wmap_bad = g_wmap;
-            g_wmap_bad_at = GetTickCount();
-            g_wmap = 0;
-            no_origin = 0;
-        }
         if (!field_origin_object() && possess_arisen()) // in game only: while the game starts or loads, globals point to memory being freed
             field_origin_pass();
         static DWORD next_spawn = 0; // the spawn manager (issue #6): every 5 s until found
@@ -305,7 +284,7 @@ void field_origin_pass()
         if (vt < 0x00401000 || vt >= 0x01A00000)
             continue;
         if (g_wmap_vt) {
-            if (vt == g_wmap_vt && !(q == g_wmap_bad && GetTickCount() - g_wmap_bad_at < 10000) && live_readable(reinterpret_cast<void *>(q), game::kFieldOriginPos + 12)) {
+            if (vt == g_wmap_vt && live_readable(reinterpret_cast<void *>(q), game::kFieldOriginPos + 12)) {
                 g_wmap = q;
                 logf("field: cell origin in uWaterReflectionMap %08X (global %08X)", unsigned(q), unsigned(g));
                 return;
