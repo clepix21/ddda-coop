@@ -42,7 +42,7 @@ extern "C" __declspec(dllexport) HRESULT WINAPI DirectInput8Create(HINSTANCE ins
     if (!g_real) {
         char path[MAX_PATH];
         GetSystemDirectoryA(path, MAX_PATH);
-        lstrcatA(path, "\dinput8.dll");
+        lstrcatA(path, "\\dinput8.dll");
         if (HMODULE h = LoadLibraryA(path))
             g_real = reinterpret_cast<DirectInput8Create_t>(GetProcAddress(h, "DirectInput8Create"));
     }
