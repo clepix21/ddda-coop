@@ -24,7 +24,7 @@ def check(ok, text):
 h, g = lines("host"), lines("guest")
 down = [ln for ln in g if "revive: down (" in ln]
 check(bool(down), f"the guest went down ({len(down)})")
-retry = [ln for ln in h if re.search(r"stage: load \d+ point \d+ .*caller 004FB924", ln)]
+retry = [ln for ln in h if re.search(r"stage: load \d+ point \d+ .*caller 004FB(924|094)", ln)]  # Steam 004FB924, GOG 004FB094 (2026-12-12)
 check(bool(retry), "the host died and retried (a reload from the game-over screen)")
 if retry:
     r = t(retry[0])
