@@ -538,13 +538,18 @@ void enemies_on_finalize(uintptr_t em)
             float ox, oz;
             bool no_origin = now - s.first_seen < 10000 && !field_origin(ox, oz) && net_my_stage() == 100;
             if (no_origin) {
+                // this game's place, as the first second gives it: turned into a world place below
+                if (now - s.first_seen < 1000 && s.kind != ENEMY_NPC)
+                    memcpy(s.spawn, at, sizeof at);
                 s.origin_wait = true;
+            } else if (s.origin_wait) {
+                // the place it had then, with the origin now known (the same cells: the origin was missing, not
+                // moved). Its place when the origin came back was 200-480 u off (it had walked; 2026-12-12)
+                field_to_world(s.spawn);
+                s.origin_wait = false;
             } else if (now - s.first_seen < 1000) {
                 if (s.kind != ENEMY_NPC)
                     memcpy(s.spawn, at, sizeof at);
-            } else if (s.origin_wait) {
-                memcpy(s.spawn, at, sizeof at); // its first place in world places
-                s.origin_wait = false;
             } else {
                 s.settled = true;
                 logf("enemy: settled #%d %s at (%.0f, %.0f, %.0f)", i, s.name, s.spawn[0], s.spawn[1], s.spawn[2]);

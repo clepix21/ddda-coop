@@ -38,9 +38,9 @@ if retry:
     if gl:
         g0 = t(gl[0])
         pairs = [ln for ln in g if "paired with host" in ln and t(ln) > g0]
-        far = [float(m[1]) for ln in pairs if (m := re.search(r"spawns ([\d.]+) u apart", ln)) and float(m[1]) > 100]
+        far = [float(m[1]) for ln in pairs if (m := re.search(r"spawns ([\d.]+) u apart", ln)) and float(m[1]) > 1000]  # 1000: one spawn entry of uEm8602 puts its creature at points 200-500 u apart in each game (2026-12-12); the bugs were 2450, 9984, 136015 u
         check(len(pairs) >= 3, f"after the reload the guest paired its enemies with the host's ({len(pairs)} pairs)")
-        check(not far, f"no pair of enemies spawned far apart after the reload ({len(far)}: {far[:5]})")
+        check(not far, f"no pair of enemies spawned over 1000 u apart after the reload ({len(far)}: {far[:5]})")
         check(len(pairs) < 60, f"no pair flapping between two enemies ({len(pairs)} pair lines)")
         # the guest knows its world places after the reload (GOG: a jump to the entry point left none, 2026-12-12)
         lost = [ln for ln in g if "where origin" in ln and "none found" in ln and t(ln) > g0]
