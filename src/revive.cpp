@@ -329,3 +329,14 @@ void revive_game_tick(uintptr_t arisen)
         action_stand_up(arisen);
     logf("revive: up again (%s)", how == 1 ? "helped" : "next to another player");
 }
+
+// Net code (net.cpp, game thread): this world reloads the host's stage after the host's game-over retry; the
+// reload brings the Arisen back up, so it is no longer down (else 60 s later it would be moved next to a
+// player with a third of its HP).
+void revive_clear()
+{
+    if (InterlockedExchange(&g_down, 0))
+        logf("revive: up again (the stage reloads)");
+    InterlockedExchange(&g_get_up, 0);
+    InterlockedExchange(&g_die, 0);
+}

@@ -3587,6 +3587,63 @@ void net_guest_stage()
     logf("net: stage: guest in %d jumps to %d (point %d): %s", mine, to, point, why);
 }
 
+// Shared world, guest, game thread (the Arisen's command update): the host reloaded its stage without a jump
+// (the game-over screen's "Réessayer" or "Dernier point de sauvegarde", a game loaded). In the shared world
+// only every player down ends in the game's death, so a guest that is down (or in the host's area, where the
+// two worlds share enemies) reloads the host's stage and point too. Before (issue #11, 2026-12-04: "if i die,
+// the last checkpoint loads with enemies that only one of us sees"), the guest stayed down in its old world
+// for 60 s while the host's enemies were respawned, and its old enemies were paired with the host's new ones.
+void net_guest_shared_reload()
+{
+    if (g_role != NET_GUEST || !g_have_snap || !g_shared || rejoin_busy())
+        return;
+    EnterCriticalSection(&g_snap_lock);
+    StageState h = g_snap.stage;
+    LeaveCriticalSection(&g_snap_lock);
+    static bool known = false;
+    static uint32_t done = 0, last = 0;
+    static DWORD seen = 0;
+    if (!known) { // reloads the host made before this guest joined are not replayed
+        known = true;
+        done = last = h.reload_seq;
+        return;
+    }
+    if (h.reload_seq != last) {
+        last = h.reload_seq;
+        seen = GetTickCount() | 1;
+    }
+    if (h.reload_seq == done || h.jumping || !plain_stage(h.stage))
+        return;
+    uintptr_t st = current_stage_area();
+    if (!st)
+        return;
+    int32_t mine = game::at<int32_t>(st, 0x724);
+    int32_t own_stage = -1;
+    DWORD own_load = stages_last_load(&own_stage);
+    if (own_load && own_stage == h.stage && int(own_load - seen) > -3000) {
+        done = h.reload_seq; // this guest loaded that stage itself meanwhile
+        return;
+    }
+    bool down = revive_down();
+    if (!down && mine != h.stage) {
+        done = h.reload_seq; // elsewhere and up: its own world goes on
+        logf("net: stage: the host reloaded %d (point %d); this guest is up in %d: stays", h.stage, h.point, mine);
+        return;
+    }
+    if (game::at<int32_t>(st, 0x808) != 1)
+        return; // a load or a jump going on: later
+    done = h.reload_seq;
+    game::at<int32_t>(st, 0x80C) = h.stage;
+    game::at<int32_t>(st, 0x810) = h.point;
+    game::at<uint8_t>(st, 0x814) = 0;
+    game::at<int32_t>(st, 0x808) = 2;
+    game::at<int32_t>(st, 4) = 0x13;
+    if (down)
+        revive_clear();
+    logf("net: stage: guest in %d reloads the host's %d (point %d): host reloaded (%s)", mine, h.stage, h.point,
+         down ? "this guest was down" : "same area");
+}
+
 // Guest, net thread: while the host and the guest are both in a talk (or another event), the
 // guest's game reads the host's pad on slot 0, so the lines, menus and choices advance together.
 void guest_talk_mirror(DWORD now)
@@ -3679,6 +3736,8 @@ const char *party_label(int i, int my_pawn)
 void net_apply_snapshot(uintptr_t ch, int i)
 {
     if (g_shared) {
+        if (i == 0)
+            net_guest_shared_reload();
         shared_apply_commands(ch, i);
         return;
     }

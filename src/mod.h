@@ -150,6 +150,7 @@ int32_t net_my_stage();
 void net_send_revive(int slot);
 bool net_stage_jump(int32_t to, int32_t point);  // game thread
 bool revive_down();
+void revive_clear(); // the stage reloads (the host's retry): no longer down
 bool revive_helping();                             // B held next to a downed player
 bool revive_on_damage(uintptr_t ch, float *dmg);  // game thread, the damage hook
 std::string roam_pawn_name(int p);               // roam.cpp, guest: the name on pawn p of its world
