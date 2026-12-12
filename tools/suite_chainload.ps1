@@ -12,7 +12,9 @@ $loader = Join-Path $PSScriptRoot "..\build\test_loader\dinput8.dll"
 if (-not (Test-Path $loader)) { "build the loader first: tools\test_loader\build.ps1"; exit 1 }
 foreach ($d in $copy1, $copy2) {
     Copy-Item (Join-Path $PSScriptRoot "..\build\dinput8.dll") (Join-Path $d "coop_dinput8.dll")
-    Set-Content -Path (Join-Path $d "loader_test.ini") -Encoding ascii -Value $(if ($Late) { @("late", "coop_dinput8.dll") } else { @("coop_dinput8.dll") })
+    # -Late: the host only. Loaded late, the mod's multi-instance patch (tests only) comes after the game's
+    # one-copy mutex, so a second late copy closes itself at start (2026-12-12); a player runs one copy.
+    Set-Content -Path (Join-Path $d "loader_test.ini") -Encoding ascii -Value $(if ($Late -and $d -eq $copy1) { @("late", "coop_dinput8.dll") } else { @("coop_dinput8.dll") })
     Remove-Item (Join-Path $d "loader_test.log") -ErrorAction SilentlyContinue
 }
 $run = & (Join-Path $tools "run_pair.ps1") -Seconds 260 -OutDir $out -Shots 120, 230 -GuestSavesFromRole -Dll $loader `
@@ -27,7 +29,13 @@ foreach ($p in @(@{N = "host"; D = $copy1}, @{N = "guest"; D = $copy2})) {
     $checks += $(if ($ll -match "loaded coop_dinput8.dll: [0-9A-F]{8} \(error 0\)") { "PASS  $($p.N): the loader loaded coop_dinput8.dll" } else { "FAIL  $($p.N): the loader loaded coop_dinput8.dll ($ll)" })
     Copy-Item (Join-Path $p.D "loader_test.log") (Join-Path $out "$($p.N)_loader.log") -ErrorAction SilentlyContinue
 }
-$checks += @(python -I (Join-Path $tools "check_shared.py") $out 30)
+foreach ($n in "host", "guest") {
+    $r = Select-String -Path (Join-Path $out "$n.log") -Pattern "redirect: \d+ sites patched" -ErrorAction SilentlyContinue
+    $checks += $(if ($r) { "PASS  ${n}: input redirect installed" } else { "FAIL  ${n}: input redirect installed" })
+}
+# -Late: only loading is checked. The host's copy, not in front, never leaves its first screen: the tests' "always
+# active" hook comes after the game read its window state (0 frames, 2026-12-12); a player's window is in front.
+if (-not $Late) { $checks += @(python -I (Join-Path $tools "check_shared.py") $out 30) }
 if ($run -match "saves and owner config unchanged: True") { $checks += "PASS  owner's saves and config unchanged" } else { $checks += "FAIL  owner's saves and config unchanged" }
 if ($run -match "exited early True") { $checks += "FAIL  both copies still running at the end" } else { $checks += "PASS  both copies still running at the end" }
 foreach ($d in $copy1, $copy2) { foreach ($f in "coop_dinput8.dll", "loader_test.ini", "loader_test.log") { Remove-Item (Join-Path $d $f) -ErrorAction SilentlyContinue } }
