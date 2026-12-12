@@ -1,0 +1,9 @@
+# Flags fought over (issue #11), the guest: undoes the host's word 383 once it came, sets word 381 (shared).
+wait 30000
+gsbytes ACD98 12
+gsset ACDA3 0
+gsset ACD9B 16
+wait 30000
+gsbytes ACD98 12
+wait 20000
+gsbytes ACD98 12

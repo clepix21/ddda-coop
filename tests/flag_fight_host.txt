@@ -1,0 +1,10 @@
+# Flags fought over (issue #11): quest words 381-383 (sGameSys +0xACD98..), top bytes. The host sets
+# word 383 (the guest's game undoes it: kept to each game) and word 382 (left alone: shared).
+wait 20000
+gsbytes ACD98 12
+gsset ACDA3 64
+gsset ACD9F 32
+wait 40000
+gsbytes ACD98 12
+wait 20000
+gsbytes ACD98 12
