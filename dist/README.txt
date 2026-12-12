@@ -1,8 +1,8 @@
-DDDA Coop 0.11.3 (alpha) - online co-op for Dragon's Dogma: Dark Arisen (Steam or GOG, 2 to 4 players)
+DDDA Coop 0.11.4 (alpha) - online co-op for Dragon's Dogma: Dark Arisen (Steam or GOG, 2 to 4 players)
 =======================================================================================================
 
 Each player needs the game (Steam or GOG, current version) on their own PC, and this same mod
-version (0.11.3).
+version (0.11.4).
 - Steam: guests must be Steam friends with the host. No IP address or port to set.
 - GOG: players join by IP address (direct IP, UDP port 27101). See "GOG and direct IP" below.
 
@@ -56,7 +56,27 @@ After playing
 Good to know
 ------------
 - Alpha: keep copies of your saves.
-- If the game folder already has another dinput8.dll (another mod), it is not replaced: remove it first.
+- If the game folder already has another dinput8.dll (another mod), it is not replaced. If that mod
+  loads other DLLs (a DLL loader such as "dinput8.dll hooks"), DDDA Coop copies itself as
+  coop_dinput8.dll: add that name to the loader's list in its .ini, then launch again. Otherwise
+  move that dinput8.dll elsewhere first.
+
+What's new in 0.11.4
+--------------------
+- Fixed (issue #11): at the encampment, the training stuck: each player's lesson undid the other's.
+  A game flag that one game undoes right after the other changed it is now kept to each game, and
+  the training dummies are no longer shared.
+- Fixed (issue #11): after a death and "Retry", a guest that was down (or in the host's area) stayed
+  in its old world for a minute, with enemies only one player saw. The guest now reloads with the
+  host, the same way the game's own retry does, and comes back at the checkpoint next to the host.
+- Fixed: enemies spawned while a reload was going on could be matched with enemies far away on the
+  other screens.
+- With another mod's DLL loader in the game folder (such as "dinput8.dll hooks"), DDDA Coop can be
+  loaded by it as coop_dinput8.dll (see "Good to know"). Fixed: loaded that way, after other mods,
+  the guests' pad could stop driving their own character.
+- Known issue: after a "Retry", a guest's monsters can, sometimes, stay unmatched with the host's
+  for a few minutes (about 2 runs in 5 in our tests). Still being worked on.
+- Players with 0.11.3 and 0.11.4 can still play together; the retry fix needs 0.11.4 for the guest.
 
 What's new in 0.11.3
 --------------------

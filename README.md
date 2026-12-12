@@ -15,7 +15,7 @@
 <!-- badges: work/readme_badges.py -->
 <p align="center">
   <img src="https://img.shields.io/badge/status-alpha-8b1e2b" alt="status: alpha">
-  <img src="https://img.shields.io/badge/version-0.11.3-8a6d3b" alt="version: 0.11.3">
+  <img src="https://img.shields.io/badge/version-0.11.4-8a6d3b" alt="version: 0.11.4">
   <a href="https://github.com/clepix21/ddda-coop/releases"><img src="https://img.shields.io/github/downloads/clepix21/ddda-coop/total?label=downloads&color=2b3137&logo=github&logoColor=white" alt="downloads"></a>
   <img src="https://img.shields.io/badge/players-2%E2%80%934-2b3137" alt="players: 2–4">
   <img src="https://img.shields.io/badge/game-Dragon%27s%20Dogma%3A%20Dark%20Arisen-2b3137?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxNiAxNic%2BPHBhdGggZmlsbD0nI2M4YTk2YScgZD0nTTggMWw2IDN2NWMwIDMtMyA1LTYgNi0zLTEtNi0zLTYtNlY0eicvPjwvc3ZnPg%3D%3D&logoColor=white" alt="game: Dragon's Dogma: Dark Arisen">
@@ -98,7 +98,7 @@ The controls and the details are in `README.txt` inside the zip; `HOW-TO-TEST.tx
 
 - **After the tutorial only.** Co-op starts once the host and each guest have a character that has
   finished the tutorial, that is, with its main pawn. On a new game, play it alone first.
-- **Alpha.** Tested with 23 automated co-op test suites on Steam and on GOG (two games played by
+- **Alpha.** Tested with 32 automated co-op test suites on Steam and on GOG (two games played by
   bots), games with friends and your bug reports. Keep "Detailed log" on (Settings) so you
   can report a bug.
 - **Not synced yet:** the random monsters of Bitterblack Isle can differ between players; a player
