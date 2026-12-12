@@ -9,6 +9,7 @@ param([ValidateSet("udp", "mock")][string]$Transport = "udp",
       # -Jump "210 2": both jump there first (stagejump), e.g. the encampment's slopes (issue #11: "when i grab or he
       # grabs me, the character passes through the floor")
       [string]$Jump = "")
+$Jump = $Jump -replace '_', ' ' # "210_2" too (run_all_suites.ps1 splits its lines at spaces)
 $tools = $PSScriptRoot
 $tests = Join-Path $PSScriptRoot "..\tests"
 $tag = if ($Rough) { "rough_" } else { "" }
