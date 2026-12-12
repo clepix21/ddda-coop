@@ -278,6 +278,7 @@ struct EnemySlot {
     int index;
     DWORD died; // tick of its death (uEnemy death handler FUN_00AAB3B0), 0 = alive
     bool settled;      // spawn final: some classes are placed after their first frames (uEm8100)
+    bool origin_wait;  // its first second passed while the open world's cell origin was unknown
     uint8_t kind;      // ENEMY_*: a monster (uEnemy), a human foe (uHumanEnemy), an NPC (uNpc, uMultiNpc)
     float last_pos[3]; // place at its last finalize (a new enemy of the same class at a reused address)
     uint32_t spawn_id; // its spawn entry, the same on every PC ((index << 16) | group, issue #6), 0 = none (yet)

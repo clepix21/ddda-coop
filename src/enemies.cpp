@@ -552,9 +552,20 @@ void enemies_on_finalize(uintptr_t em)
         if (!s.settled) {
             // NPCs: the first place (they walk off at once, each game its own way: an inn walker was 20 u
             // apart at its first frame and 130 u after 1 s, inn suite 2026-11-08)
-            if (now - s.first_seen < 1000) {
+            // in the open world while its cell origin is not known (a reload: the old map gone, the new one not
+            // found yet), `at` is this game's place, not the world's: a spawn kept then was 136015 u off the
+            // other game's ((40000, 130000), death retry runs 2026-12-12). It settles once the origin is known,
+            // or after 10 s (a guest's map can stay without one: then pairs by spawn entry still form).
+            float ox, oz;
+            bool no_origin = now - s.first_seen < 10000 && !field_origin(ox, oz) && net_my_stage() == 100;
+            if (no_origin) {
+                s.origin_wait = true;
+            } else if (now - s.first_seen < 1000) {
                 if (s.kind != ENEMY_NPC)
                     memcpy(s.spawn, at, sizeof at);
+            } else if (s.origin_wait) {
+                memcpy(s.spawn, at, sizeof at); // its first place in world places
+                s.origin_wait = false;
             } else {
                 s.settled = true;
                 logf("enemy: settled #%d %s at (%.0f, %.0f, %.0f)", i, s.name, s.spawn[0], s.spawn[1], s.spawn[2]);
