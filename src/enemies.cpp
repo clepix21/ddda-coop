@@ -432,9 +432,42 @@ int enemies_npc_kind(uintptr_t ch)
     return kind > 0 ? kind : 0;
 }
 
+// Classes each game keeps to itself, never shared: the encampment training's dummies (uEm1200, uEm1201,
+// seen only there, issue #11). Each player runs the training in their own world; shared, the host's dummies
+// died on the host while the guest's copies stayed up, and a guest's hits on them were sent to dead ones.
+struct LocalClass {
+    volatile uintptr_t vt;
+    volatile int local; // 1 kept here, 0 shared
+};
+static LocalClass g_local_classes[64] = {};
+
+static bool world_local_class(uintptr_t em)
+{
+    uintptr_t vt = game::at<uintptr_t>(em, 0);
+    for (const LocalClass &k : g_local_classes) {
+        if (!k.vt)
+            break;
+        if (k.vt == vt)
+            return k.local != 0;
+    }
+    const char *name = class_of(em);
+    int local = strcmp(name, "uEm1200") == 0 || strcmp(name, "uEm1201") == 0;
+    for (LocalClass &k : g_local_classes) // several game threads: a vtable written twice is harmless
+        if (!k.vt || k.vt == vt) {
+            k.local = local;
+            k.vt = vt;
+            if (local)
+                logf("enemy: class %s (vtable %08X) is kept to each game (training dummy), not shared", name, unsigned(vt));
+            break;
+        }
+    return local != 0;
+}
+
 void enemies_on_finalize(uintptr_t em)
 {
     if (!g_ready)
+        return;
+    if (world_local_class(em))
         return;
     DWORD now = GetTickCount();
     // The game finalizes enemies on up to 7 worker threads at once (2026-10-29): they queue on this lock
