@@ -1019,6 +1019,28 @@ bool write_coop_ini()
     return write_file(g_game_dir + L"\\coop.ini", out);
 }
 
+// A .ini of the game folder (another mod's DLL loader) names coop_dinput8.dll: that loader starts DDDA Coop.
+bool loader_lists_coop()
+{
+    WIN32_FIND_DATAW fd;
+    HANDLE f = FindFirstFileW((g_game_dir + L"\\*.ini").c_str(), &fd);
+    if (f == INVALID_HANDLE_VALUE)
+        return false;
+    bool found = false;
+    do {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || _wcsicmp(fd.cFileName, L"coop.ini") == 0 || fd.nFileSizeLow > 1000000)
+            continue;
+        std::string data;
+        if (!read_file(g_game_dir + L"\\" + fd.cFileName, data))
+            continue;
+        for (char &c : data)
+            c = char(tolower(static_cast<unsigned char>(c)));
+        found = data.find("coop_dinput8.dll") != std::string::npos;
+    } while (!found && FindNextFileW(f, &fd));
+    FindClose(f);
+    return found;
+}
+
 bool install_dll()
 {
     std::wstring src = g_exe_dir + L"\\dinput8.dll", dst = g_game_dir + L"\\dinput8.dll";
@@ -1033,8 +1055,19 @@ bool install_dll()
         _wcsicmp(fs, fd) == 0)
         return true;
     if (exists(dst) && !our_dll(dst)) {
-        ask(tr(L"Le dossier du jeu contient déjà un autre dinput8.dll (un autre mod ?).\n\nDéplace-le ailleurs toi-même, puis réessaie. DDDA Coop ne le remplace pas."),
-            MB_ICONWARNING);
+        // another mod's dinput8.dll, never replaced. A loader that loads more DLLs listed in its .ini ("dinput8.dll
+        // hooks" on Nexus, asked for by a player who wanted another mod that needs it, 2026-12): DDDA Coop goes in
+        // as coop_dinput8.dll (the mod does not depend on its file name), and the player lists that name there once.
+        std::wstring alt = g_game_dir + L"\\coop_dinput8.dll";
+        if (!CopyFileW(src.c_str(), alt.c_str(), FALSE)) {
+            DWORD err = GetLastError();
+            ask((std::wstring(tr(L"Impossible de copier dinput8.dll dans le dossier du jeu.")) + L" (Windows: " + std::to_wstring(err) + L")").c_str(),
+                MB_ICONERROR);
+            return false;
+        }
+        if (loader_lists_coop())
+            return true;
+        ask(tr(L"Le dossier du jeu contient déjà un autre dinput8.dll (un autre mod ?). DDDA Coop ne le remplace pas.\n\nSi ce mod charge d'autres DLL (par exemple « dinput8.dll hooks » : « load additional library » dans son .ini), ajoute coop_dinput8.dll à cette liste puis relance : DDDA Coop vient de se copier sous ce nom.\n\nSinon, déplace ce dinput8.dll ailleurs toi-même, puis réessaie."), MB_ICONWARNING);
         return false;
     }
     if (!CopyFileW(src.c_str(), dst.c_str(), FALSE)) {
@@ -1196,7 +1229,9 @@ void on_remove()
         return;
     }
     std::wstring dll = g_game_dir + L"\\dinput8.dll", ini = g_game_dir + L"\\coop.ini";
-    if (!exists(dll) && !exists(ini)) {
+    std::wstring alt = g_game_dir + L"\\coop_dinput8.dll"; // loaded by another mod's loader (install_dll)
+    bool alt_ours = exists(alt) && our_dll(alt);
+    if (!exists(dll) && !exists(ini) && !alt_ours) {
         ask(tr(L"Le mod n'est pas installé dans ce dossier."), MB_ICONINFORMATION);
         return;
     }
@@ -1206,7 +1241,8 @@ void on_remove()
                 .c_str(),
             MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2) != IDYES)
         return;
-    if (exists(dll) && !our_dll(dll)) {
+    bool dll_ours = exists(dll) && our_dll(dll);
+    if (exists(dll) && !dll_ours && !alt_ours) {
         ask(tr(L"Le dinput8.dll du dossier du jeu n'est pas celui de DDDA Coop : je n'y touche pas."), MB_ICONWARNING);
         return;
     }
@@ -1214,7 +1250,9 @@ void on_remove()
         ask(tr(L"Ta progression gagnée en co-op n'est pas encore dans ta partie.\n\nPour l'ajouter : choisis « Seul », lance le jeu, charge ta partie puis sauvegarde. Si tu retires le mod maintenant, elle reste en attente pour plus tard.\n\nRetirer le mod quand même ?"),
             MB_ICONQUESTION | MB_YESNO) != IDYES)
         return;
-    bool ok = (!exists(dll) || DeleteFileW(dll.c_str())) && (!exists(ini) || DeleteFileW(ini.c_str()));
+    // another mod's dinput8.dll stays (only coop_dinput8.dll, which it loaded, goes)
+    bool ok = (!dll_ours || DeleteFileW(dll.c_str())) && (!alt_ours || DeleteFileW(alt.c_str())) &&
+              (!exists(ini) || DeleteFileW(ini.c_str()));
     g_watching = false;
     add_event(ok ? tr(L"Mod retiré : le jeu redémarre en solo normal.") : tr(L"Impossible de supprimer dinput8.dll ou coop.ini."));
     set_state(ok ? tr(L"Mod retiré.") : tr(L"Erreur en retirant le mod."), ok ? kMuted : kBad);
