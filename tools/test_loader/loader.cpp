@@ -25,6 +25,17 @@ static void load_listed()
         line[strcspn(line, "\r\n")] = 0;
         if (!line[0] || line[0] == ';' || strcmp(line, "late") == 0)
             continue;
+        if (strcmp(line, "tls_fill") == 0) { // take TLS indexes up to 64, as other mods may: the next DLL gets 64+
+            DWORD i = 0, n = 0;
+            while ((i = TlsAlloc()) != TLS_OUT_OF_INDEXES && i < 63)
+                ++n;
+            FILE *o = fopen("loader_test.log", "a");
+            if (o) {
+                fprintf(o, "tls_fill: %lu indexes taken, last %lu\n", n + 1, i);
+                fclose(o);
+            }
+            continue;
+        }
         HMODULE m = LoadLibraryA(line);
         FILE *o = fopen("loader_test.log", "a");
         if (o) {
