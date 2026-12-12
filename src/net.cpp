@@ -1662,6 +1662,7 @@ struct Follow {
     float host_spawn[3];  // the spawn of the host enemy it pairs with: a new one in that host slot ends the pair
     bool loose;           // paired by "kind, closest" (not on its spawn): a spawn match may take its host enemy
     uint32_t host_sid;    // the spawn entry of the host enemy it pairs with (0 = none): another one in that host slot ends the pair
+    uint32_t own_sid;     // its own spawn entry when it was paired on it (0 = paired another way)
 };
 Follow g_follow[kEnemySlots] = {};
 struct EnemyStats {
@@ -4022,6 +4023,12 @@ uintptr_t enemy_net_after_finalize(EnemySlot &slot, int i)
             if (g_enemy_tick[k] && now - g_enemy_tick[k] <= 3000 && h.sid == slot.spawn_id && h.cls == cls && !h.died)
                 twin = k;
         }
+        // a twin already paired on the same spawn entry keeps it: two enemies here with one entry (an old one left
+        // from before a reload) took the host's enemy from each other every frame (death retry, 2026-12-12)
+        for (int k = 0; k < kEnemySlots && twin >= 0; ++k)
+            if (k != i && g_follow[k].host_slot == twin && g_follow[k].own_sid == slot.spawn_id && g_follow[k].first_seen &&
+                now - g_follow[k].last < 1000)
+                twin = -1;
         if (twin >= 0 && twin != f.host_slot) {
             for (int k = 0; k < kEnemySlots; ++k)
                 if (k != i && g_follow[k].host_slot == twin && g_follow[k].first_seen && now - g_follow[k].last < 1000) {
@@ -4033,6 +4040,7 @@ uintptr_t enemy_net_after_finalize(EnemySlot &slot, int i)
             f.host_slot = twin;
             memcpy(f.host_spawn, g_enemy_state[twin].spawn, sizeof f.host_spawn);
             f.host_sid = g_enemy_state[twin].sid;
+            f.own_sid = slot.spawn_id;
             f.loose = false;
             ++g_enemy_stats.matched_new;
             float d[3] = {g_enemy_state[twin].spawn[0] - slot.spawn[0], g_enemy_state[twin].spawn[1] - slot.spawn[1],
