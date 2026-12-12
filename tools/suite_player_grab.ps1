@@ -5,11 +5,15 @@
 param([ValidateSet("udp", "mock")][string]$Transport = "udp",
       # -Rough: kicks and a walk while holding, the held one struggles (Nexus 2026-11-08: "the camera goes underground",
       # "the guest turns into a frog on a journey of endless jumps"); -HostSave: another place (outdoors)
-      [switch]$Rough, [string]$HostSave = "", [string[]]$ExtraIni = @())
+      [switch]$Rough, [string]$HostSave = "", [string[]]$ExtraIni = @(),
+      # -Jump "210 2": both jump there first (stagejump), e.g. the encampment's slopes (issue #11: "when i grab or he
+      # grabs me, the character passes through the floor")
+      [string]$Jump = "")
 $tools = $PSScriptRoot
 $tests = Join-Path $PSScriptRoot "..\tests"
 $tag = if ($Rough) { "rough_" } else { "" }
 if ($HostSave) { $tag += [IO.Path]::GetFileNameWithoutExtension($HostSave) + "_" }
+if ($Jump) { $tag += "jump" + ($Jump -replace ' ', '_') + "_" }
 $out = "J:\coop-test\re\runs\player_grab_$tag$Transport"
 $hb = if ($Rough) { "pgrab2_host.txt" } else { "pgrab_host.txt" }
 $gb = if ($Rough) { "pgrab2_guest.txt" } else { "pgrab_guest.txt" }
@@ -22,9 +26,15 @@ if ($Transport -eq "udp") {
     $guestNet = @("transport=steam", "steam_mock=1", "mock_id=2", "mock_friends=1")
 }
 $shots = @(); for ($t = 100.0; $t -le 230; $t += 3) { $shots += $t }
-$run = & (Join-Path $tools "run_pair.ps1") -Seconds 240 -OutDir $out -Shots $shots -GuestSavesFromRole `
+$hbs = @((Join-Path $tests $hb)); $gbs = @((Join-Path $tests $gb))
+if ($Jump) {
+    $pre = "$out.jump_first.txt" # next to the run's folder: run_pair.ps1 empties the folder
+    Set-Content -Path $pre -Encoding ascii -Value @("wait 3000", "stagejump $Jump", "wait 22000")
+    $hbs = @($pre) + $hbs; $gbs = @($pre) + $gbs
+}
+$run = & (Join-Path $tools "run_pair.ps1") -Seconds $(if ($Jump) { 270 } else { 240 }) -OutDir $out -Shots $shots -GuestSavesFromRole `
     -HostBot (Join-Path $tests "bot_load_game_p2.txt") -GuestBot (Join-Path $tests "bot_load_game_p2.txt") `
-    -HostBridge @((Join-Path $tests $hb)) -GuestBridge @((Join-Path $tests $gb)) `
+    -HostBridge $hbs -GuestBridge $gbs `
     -HostIni (@("p2_pad=1", "idle_pad=3", "role=host", "port=27101", "bridge=1", "shared_world=1", "test_log_heights=1") + $hs + $hostNet + $ExtraIni) `
     -GuestIni (@("p2_pad=1", "idle_pad=3", "role=guest", "port=27101", "bridge=1", "shared_world=1", "test_log_heights=1", "test_save=J:\coop-test\saves\guest_arisen.sav") + $guestNet + $ExtraIni) 2>$null
 $run | ForEach-Object { "   $_" }
