@@ -3594,6 +3594,8 @@ void net_guest_stage()
 // two worlds share enemies) reloads the host's stage and point too. Before (issue #11, 2026-12-04: "if i die,
 // the last checkpoint loads with enemies that only one of us sees"), the guest stayed down in its old world
 // for 60 s while the host's enemies were respawned, and its old enemies were paired with the host's new ones.
+void rejoin_reload_world(); // rejoin.cpp
+
 void net_guest_shared_reload()
 {
     if (g_role != NET_GUEST || !g_have_snap || !g_shared || rejoin_busy())
@@ -3634,6 +3636,17 @@ void net_guest_shared_reload()
     if (game::at<int32_t>(st, 0x808) != 1)
         return; // a load or a jump going on: later
     done = h.reload_seq;
+    if (mine == h.stage) {
+        // the game's own reload from its copy of the save, as its retry does: the guest comes back at the last
+        // checkpoint like the host. A jump to the host's entry point put it at that point, away from the host,
+        // and on GOG 1 run in 2 its water map kept no cell origin there (no world places, 0 enemy pairs; 2026-12-12)
+        rejoin_reload_world();
+        if (down)
+            revive_clear();
+        logf("net: stage: guest in %d reloads its world from the save, as the host's retry of %d: host reloaded (%s)",
+             mine, h.stage, down ? "this guest was down" : "same area");
+        return;
+    }
     game::at<int32_t>(st, 0x80C) = h.stage;
     game::at<int32_t>(st, 0x810) = h.point;
     game::at<uint8_t>(st, 0x814) = 0;

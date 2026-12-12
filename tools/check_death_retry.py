@@ -31,7 +31,7 @@ if retry:
     gl = [ln for ln in g if "stage: load " in ln and t(ln) >= r]
     lag = (t(gl[0]) - r).total_seconds() if gl else None
     check(lag is not None and lag < 15, f"the guest reloaded with the host ({'%.1f s later' % lag if lag is not None else 'never'})")
-    asked = [ln for ln in g if "reloads the host's" in ln]
+    asked = [ln for ln in g if "reloads the host's" in ln or "reloads its world" in ln]
     print(f"info  guest: {asked[:1]}")
     back = [ln for ln in g if "revive: back next to a player" in ln and t(ln) >= r]
     check(not back, f"the guest did not stay down until the 60 s rule after the retry ({len(back)})")
@@ -42,3 +42,6 @@ if retry:
         check(len(pairs) >= 3, f"after the reload the guest paired its enemies with the host's ({len(pairs)} pairs)")
         check(not far, f"no pair of enemies spawned far apart after the reload ({len(far)}: {far[:5]})")
         check(len(pairs) < 60, f"no pair flapping between two enemies ({len(pairs)} pair lines)")
+        # the guest knows its world places after the reload (GOG: a jump to the entry point left none, 2026-12-12)
+        lost = [ln for ln in g if "where origin" in ln and "none found" in ln and t(ln) > g0]
+        check(not lost, f"the guest knew its world places after the reload ({len(lost)} 'none found')")
