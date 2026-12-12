@@ -1,0 +1,5 @@
+# Probe (issue #11): the guest jumps to the encampment too and stays.
+wait 3000
+stagejump 210 2
+wait 25000
+where

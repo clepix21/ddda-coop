@@ -1,0 +1,28 @@
+# Probe (issue #11): the encampment's training. Jump to stage 210 point 2 (where the issue's host stood between lessons),
+# walk to the instructor (the issue's talk actor at 2225, -4922), talk (B) and go through the lines (A).
+wait 3000
+stagejump 210 2
+wait 25000
+where
+goto 2225 -4940 40 8000
+where
+wait 2000
+pad 0 2000 0 0 0 0 0 0 150
+wait 3000
+pad 0 1000 0 0 0 0 0 0 150
+wait 2500
+pad 0 1000 0 0 0 0 0 0 150
+wait 2500
+pad 0 1000 0 0 0 0 0 0 150
+wait 2500
+pad 0 1000 0 0 0 0 0 0 150
+wait 2500
+pad 0 1000 0 0 0 0 0 0 150
+wait 2500
+pad 0 1000 0 0 0 0 0 0 150
+wait 2500
+pad 0 1000 0 0 0 0 0 0 150
+wait 2500
+where
+wait 30000
+where

@@ -1,0 +1,38 @@
+# Probe: where each entry point of stage 210 lands
+wait 3000
+stagejump 210 0
+wait 14000
+where
+stagejump 210 1
+wait 14000
+where
+stagejump 210 2
+wait 14000
+where
+stagejump 210 3
+wait 14000
+where
+stagejump 210 4
+wait 14000
+where
+stagejump 210 5
+wait 14000
+where
+stagejump 210 6
+wait 14000
+where
+stagejump 210 7
+wait 14000
+where
+stagejump 210 8
+wait 14000
+where
+stagejump 210 9
+wait 14000
+where
+stagejump 210 11
+wait 14000
+where
+stagejump 210 12
+wait 14000
+where
