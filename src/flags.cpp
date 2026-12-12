@@ -8,6 +8,10 @@
 // world (net.cpp, numbered like the pickups), so a quest step, a chest opened or an item picked up by
 // any player is the same for all, and the host's saves keep it. A load (a game loaded, a retry, a
 // reload) puts the save's flags back: the next look only takes the new values as the starting point.
+// A word that one game undoes right after the other's change (within kFightMs) is a state each game runs
+// on its own, not progress: the encampment's training (issue #11, 2026-12-04) has quest word 12 and others
+// step through a lesson in each world; sent both ways, the guest's lesson cleared the host's and the
+// training stuck. Such a word is kept to each game for the rest of the session (neither sent nor taken).
 #include <windows.h>
 
 #include <vector>
@@ -41,6 +45,12 @@ std::vector<DWORD> g_since;    // 0 = no change waiting
 DWORD g_seen_load = 0;
 CRITICAL_SECTION g_lock;
 std::vector<FlagEv> g_mine;     // this world's changes, numbered from 1
+constexpr DWORD kFightMs = 120000;
+std::vector<uint32_t> g_mset, g_mclr; // bits this world changed lately (sent), and when
+std::vector<DWORD> g_mtime;
+std::vector<uint32_t> g_rset, g_rclr; // bits another world changed lately (taken), and when
+std::vector<DWORD> g_rtime;
+std::vector<uint8_t> g_own; // kept to each game: a word the two games fought over
 
 void build()
 {
@@ -52,7 +62,16 @@ void build()
     g_known.assign(g_offs.size(), 0);
     g_cur.assign(g_offs.size(), 0);
     g_since.assign(g_offs.size(), 0);
+    g_mset.assign(g_offs.size(), 0);
+    g_mclr.assign(g_offs.size(), 0);
+    g_mtime.assign(g_offs.size(), 0);
+    g_rset.assign(g_offs.size(), 0);
+    g_rclr.assign(g_offs.size(), 0);
+    g_rtime.assign(g_offs.size(), 0);
+    g_own.assign(g_offs.size(), 0);
 }
+
+bool lately(DWORD t, DWORD now) { return t && now - t < kFightMs; }
 
 bool skipped(uint32_t off)
 {
@@ -127,6 +146,24 @@ void flags_scan()
         FlagEv e = {uint16_t(i), v & ~b, b & ~v};
         g_base[i] = v;
         g_since[i] = 0;
+        uint32_t undone = lately(g_rtime[i], now) ? (e.clr & g_rset[i]) | (e.set & g_rclr[i]) : 0;
+        bool own_before = g_own[i] != 0;
+        if (undone)
+            g_own[i] = 1;
+        if (g_own[i]) {
+            LeaveCriticalSection(&g_lock);
+            uint32_t sub = 0;
+            const char *t = where(uint32_t(i), sub);
+            if (!own_before)
+                logf("flags: %s word %u: this game undid the other player's change (bits %08X): kept to each game from now on",
+                     t, sub, undone);
+            continue;
+        }
+        if (!lately(g_mtime[i], now))
+            g_mset[i] = g_mclr[i] = 0;
+        g_mset[i] = (g_mset[i] | e.set) & ~e.clr;
+        g_mclr[i] = (g_mclr[i] | e.clr) & ~e.set;
+        g_mtime[i] = now;
         g_mine.push_back(e);
         LeaveCriticalSection(&g_lock);
         uint32_t sub = 0;
@@ -165,6 +202,31 @@ void flags_net_apply(const FlagEv &e)
     uintptr_t gs = game::at<uintptr_t>(game::kGameMain, 0);
     if (!gs || e.index >= g_offs.size() || !current_stage_area())
         return;
+    uint32_t sub = 0;
+    const char *t = where(e.index, sub);
+    DWORD now = GetTickCount() | 1;
+    EnterCriticalSection(&g_lock);
+    uint32_t undoes = lately(g_mtime[e.index], now) ? (e.clr & g_mset[e.index]) | (e.set & g_mclr[e.index]) : 0;
+    bool own_before = g_own[e.index] != 0;
+    if (undoes)
+        g_own[e.index] = 1;
+    bool own = g_own[e.index] != 0;
+    if (!own) {
+        if (!lately(g_rtime[e.index], now))
+            g_rset[e.index] = g_rclr[e.index] = 0;
+        g_rset[e.index] = (g_rset[e.index] | e.set) & ~e.clr;
+        g_rclr[e.index] = (g_rclr[e.index] | e.clr) & ~e.set;
+        g_rtime[e.index] = now;
+    }
+    LeaveCriticalSection(&g_lock);
+    if (own) {
+        if (!own_before)
+            logf("flags: from another player: %s word %u set %08X cleared %08X undoes this game's change (bits %08X): "
+                 "not taken, kept to each game from now on", t, sub, e.set, e.clr, undoes);
+        else
+            logf("flags: from another player: %s word %u set %08X cleared %08X: kept to each game, not taken", t, sub, e.set, e.clr);
+        return;
+    }
     auto *w = reinterpret_cast<volatile LONG *>(gs + g_offs[e.index]);
     if (e.set)
         InterlockedOr(w, LONG(e.set));
@@ -175,7 +237,5 @@ void flags_net_apply(const FlagEv &e)
     g_cur[e.index] = game::at<uint32_t>(gs, g_offs[e.index]);
     g_since[e.index] = 0;
     LeaveCriticalSection(&g_lock);
-    uint32_t sub = 0;
-    const char *t = where(e.index, sub);
     logf("flags: from another player: %s word %u set %08X cleared %08X", t, sub, e.set, e.clr);
 }
