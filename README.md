@@ -96,15 +96,18 @@ The controls and the details are in `README.txt` inside the zip; `HOW-TO-TEST.tx
 
 ## Good to know
 
+**New in 0.11.5:** a guest whose Steam status was Invisible can now join
+([#14](https://github.com/clepix21/ddda-coop/issues/14)), and after a death and "Retry" the monsters
+match again at once. All changes: [Releases](https://github.com/clepix21/ddda-coop/releases).
+
+
 - **After the tutorial only.** Co-op starts once the host and each guest have a character that has
   finished the tutorial, that is, with its main pawn. On a new game, play it alone first.
-- **Alpha.** Tested with 33 automated co-op test suites on Steam and on GOG (two games played by
-  bots), games with friends and your bug reports. Keep "Detailed log" on (Settings) so you
-  can report a bug.
-- **Not synced yet:** the random monsters of Bitterblack Isle can differ between players; a player
-  caught by a monster (an ogre's grab) may not look the same on every screen.
+- **Not synced yet:** a player caught by a monster (an ogre's grab) may not look the same on every
+  screen.
+- **Known issue:** a monster dying on a ledge can, sometimes, be seen falling far lower on a guest's
+  screen. If you see it, please send the log: it now says why.
 - Other players may still slide a little on an uneven connection.
-- Not tested yet: Death (Bitterblack Isle), deep water, long sessions.
 - **Discord:** with the Discord app open, your profile shows what you are doing in the game (vocation,
   level, place, host or guest). Turn it off in **Settings**, see [Privacy](#privacy).
 - The game's online features (the Rift, other players' pawns) are not supported by the mod: avoid them

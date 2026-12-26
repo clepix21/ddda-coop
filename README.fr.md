@@ -96,17 +96,20 @@ Les touches et les détails sont dans `README.txt` (en anglais), à l'intérieur
 
 ## Bon à savoir
 
+**Nouveau dans la 0.11.5 :** un invité dont le statut Steam est Invisible peut maintenant rejoindre
+([#14](https://github.com/clepix21/ddda-coop/issues/14)), et après une mort et « Réessayer » les
+monstres correspondent de nouveau tout de suite. Tous les changements :
+[Releases](https://github.com/clepix21/ddda-coop/releases).
+
+
 - **Après le tutoriel seulement.** La co-op démarre quand l'hôte et chaque invité ont un perso qui a
   fini le tutoriel, c'est-à-dire avec son pion principal. Sur une nouvelle partie, faites-le chacun
   seul d'abord.
-- **Alpha.** Testé avec 33 suites de tests co-op automatiques sur Steam et sur GOG (deux jeux joués par
-  des bots), des parties entre amis et vos rapports de bugs. Garde le « Journal détaillé » activé
-  (Paramètres) pour pouvoir signaler un bug.
-- **Pas encore synchronisé :** les monstres aléatoires de l'Île du Crépuscule peuvent être différents
-  d'un joueur à l'autre ; un joueur attrapé par un monstre (la prise d'un ogre) peut ne pas s'afficher
-  pareil sur tous les écrans.
+- **Pas encore synchronisé :** un joueur attrapé par un monstre (la prise d'un ogre) peut ne pas
+  s'afficher pareil sur tous les écrans.
+- **Problème connu :** un monstre qui meurt sur un rebord peut, parfois, tomber beaucoup plus bas sur
+  l'écran d'un invité. Si ça t'arrive, envoie le journal : il dit maintenant pourquoi.
 - Les autres joueurs peuvent encore glisser un peu quand la connexion est irrégulière.
-- Pas encore testés : la Mort (Île du Crépuscule), l'eau profonde, les longues sessions.
 - **Discord :** avec l'application Discord ouverte, ton profil montre ce que tu fais dans le jeu
   (vocation, niveau, lieu, hôte ou invité). Désactivable dans les **Paramètres**, voir
   [Confidentialité](#confidentialité).
