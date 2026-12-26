@@ -1229,7 +1229,9 @@ void run_line(const char *line)
         float fox, foz;
         field_origin_scan();
         bool known = field_origin(fox, foz);
-        logf("bridge: where origin (%.0f, %.0f)%s", fox, foz, known ? "" : ": none found");
+        int wcx, wcz;
+        bool wck = field_cell(wcx, wcz);
+        logf("bridge: where origin (%.0f, %.0f)%s, minimap cell %s(%d, %d)", fox, foz, known ? "" : ": none found", wck ? "" : "unknown ", wcx, wcz);
         _snprintf(g_current, sizeof g_current, "where");
     } else if (strncmp(line, "partyhp", 7) == 0) { // HP of the Arisen and the three pawns
         const float *a = enemies_hp(possess_arisen());

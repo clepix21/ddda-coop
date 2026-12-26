@@ -329,11 +329,15 @@ void field_origin_pass()
     }
 }
 
-// The open world's cell origin (game.h kFieldOriginPos): place in the world = place here - origin, along x
-// and z. False (and 0) when there is none, or when it does not look like one (whole 10000s).
-bool field_origin(float &ox, float &oz)
+namespace {
+volatile LONG g_hide_until = 0; // tests: test_hide_origin_ms=<ms>, the water map's origin hidden that long after a reload
+
+// The water map's copy of the origin (game.h kFieldOriginPos), in whole 10000s.
+bool water_origin(float &ox, float &oz)
 {
     ox = oz = 0.f;
+    if (g_hide_until && int(GetTickCount() - DWORD(g_hide_until)) < 0)
+        return false;
     uintptr_t fo = field_origin_object();
     if (!fo)
         return false;
@@ -344,6 +348,62 @@ bool field_origin(float &ox, float &oz)
     ox = x;
     oz = z;
     return true;
+}
+} // namespace
+
+// The open world's current cell as the game's minimap reads it (FUN_006992e0 / FUN_007321a0: in stage 100, when
+// [0x018FA528]+0x20 is 1, the cell is the ints at +0x2C / +0x30). False when that object is not there or not set.
+bool field_cell(int &cx, int &cz)
+{
+    cx = cz = 0;
+    uintptr_t gs = game::at<uintptr_t>(game::kGameMain, 0);
+    if (!gs || game::at<int32_t>(gs, 0x34) != 100) // the minimap reads it in stage 100 only
+        return false;
+    uintptr_t p = game::at<uintptr_t>(game::va(0x018FA528), 0);
+    if (!p || !live_readable(reinterpret_cast<void *>(p), 0x34) || game::at<uint8_t>(p, 0x20) != 1)
+        return false;
+    cx = game::at<int32_t>(p, 0x2C);
+    cz = game::at<int32_t>(p, 0x30);
+    return cx > 0 && cx < 64 && cz > 0 && cz < 64;
+}
+
+// Tests (test_hide_origin_ms): a stage reload hides the water map's origin for that long, as when it holds none.
+void field_origin_reloaded()
+{
+    char buf[16];
+    if (cfg_str("test_hide_origin_ms", buf, sizeof buf) && atoi(buf) > 0) {
+        InterlockedExchange(&g_hide_until, LONG((GetTickCount() + DWORD(atoi(buf))) | 1));
+        logf("field: tests: the water map's cell origin hidden for %d ms", atoi(buf));
+    }
+}
+
+// The open world's cell origin: place in the world = place here - origin, along x and z. False (and 0) when there
+// is none. From the minimap's cell first: origin = -(cell * 10000 + the stage table's base, (-200000, -100000) for
+// stage 100 at 0x0182E3C0, the minimap's own formula). Seen on Steam and GOG (death retry runs, 2026-12-26): cell
+// (24, 23) with the water map's (-40000, -130000), (23, 23) with (-30000, -130000), changing in the same frame at a
+// crossing, and known while the water map held none after a retry (for minutes in 2 runs in 5: no world places, no
+// enemy pairs). The water map's (game.h kFieldOriginPos) when the cell is unknown; a disagreement is logged.
+bool field_origin(float &ox, float &oz)
+{
+    float wx, wz;
+    bool w = water_origin(wx, wz);
+    int cx, cz;
+    if (field_cell(cx, cz)) {
+        ox = -(float(cx) * 10000.f - 200000.f);
+        oz = -(float(cz) * 10000.f - 100000.f);
+        if (w && (wx != ox || wz != oz)) {
+            static DWORD next = 0;
+            if (!next || int(GetTickCount() - next) >= 0) {
+                next = (GetTickCount() + 10000) | 1;
+                logf("field: the minimap's cell (%d, %d) gives origin (%.0f, %.0f), the water map (%.0f, %.0f)", cx, cz, ox,
+                     oz, wx, wz);
+            }
+        }
+        return true;
+    }
+    ox = wx;
+    oz = wz;
+    return w;
 }
 
 void field_to_world(float *p)

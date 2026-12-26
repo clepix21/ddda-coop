@@ -117,5 +117,6 @@ inline constexpr VaPair kGogMap[] = {
     {0x018FA4EC, 0x018DB4CC}, // ref 932/932; bridge.cpp:157 bridge.cpp:607
     {0x018FA4F0, 0x018DB4D0}, // ref 184/184; quest_sync.cpp:42
     {0x018FA518, 0x018DB4F8}, // ref 24/24; bridge.cpp:1181 bridge.cpp:1309
+    {0x018FA528, 0x018DB508}, // by hand (same shift as its neighbours, checked in game); enemies.cpp field_cell
 };
 } // namespace game

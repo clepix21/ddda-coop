@@ -290,6 +290,8 @@ bool mem_readable(const void *p, size_t n); // committed, readable memory
 uintptr_t field_origin_object(); // the uWaterReflectionMap holding it, 0 if none found
 void field_origin_scan();         // starts the thread looking for it once a second while there is none
 bool field_origin(float &ox, float &oz); // false (and 0, 0) when there is none
+bool field_cell(int &cx, int &cz);          // the game's current open-world cell (minimap), false if unknown
+void field_origin_reloaded();               // tests: test_hide_origin_ms after a stage reload
 void field_to_world(float *p); // a place here -> in the world
 void field_to_local(float *p); // a place in the world -> here
 bool stages_install(); // stages.cpp: log every stage load

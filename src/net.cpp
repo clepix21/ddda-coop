@@ -1414,7 +1414,11 @@ void shared_apply_transform(uintptr_t ch, int i)
         static DWORD next_where = 0;
         if (!next_where || int(GetTickCount() - next_where) >= 0) {
             next_where = (GetTickCount() + 5000) | 1;
-            logf("net: shared: me at (%.0f, %.0f), stage %d", game::at<float>(ch, 0x40), game::at<float>(ch, 0x48), my_stage());
+            float mox, moz;
+            int mcx, mcz;
+            bool mok = field_origin(mox, moz), mck = field_cell(mcx, mcz);
+            logf("net: shared: me at (%.0f, %.0f), stage %d; origin %s(%.0f, %.0f), minimap cell %s(%d, %d)", game::at<float>(ch, 0x40),
+                 game::at<float>(ch, 0x48), my_stage(), mok ? "" : "none ", mox, moz, mck ? "" : "unknown ", mcx, mcz);
         }
     }
     if (i == 0 && g_role == NET_GUEST && g_have_snap) {
@@ -3299,7 +3303,10 @@ void net_capture(uintptr_t ch, int i)
                 }
             }
             LeaveCriticalSection(&g_cap_lock);
-            logf("net: field cell origin (%.0f, %.0f) -> (%.0f, %.0f)", last_ox, last_oz, ox, oz);
+            int cx, cz;
+            bool ck = field_cell(cx, cz);
+            logf("net: field cell origin (%.0f, %.0f) -> (%.0f, %.0f); minimap cell %s(%d, %d)", last_ox, last_oz, ox, oz,
+                 ck ? "" : "unknown ", cx, cz);
             last_ox = ox;
             last_oz = oz;
         }
@@ -3641,6 +3648,7 @@ void net_guest_shared_reload()
         // checkpoint like the host. A jump to the host's entry point put it at that point, away from the host,
         // and on GOG 1 run in 2 its water map kept no cell origin there (no world places, 0 enemy pairs; 2026-12-12)
         rejoin_reload_world();
+        field_origin_reloaded();
         if (down)
             revive_clear();
         logf("net: stage: guest in %d reloads its world from the save, as the host's retry of %d: host reloaded (%s)",
