@@ -4218,6 +4218,18 @@ uintptr_t enemy_net_after_finalize(EnemySlot &slot, int i)
     // from the host every time in the bandit runs (2026-12-01 02:55): left to the climb until it ends. The same for
     // a monster climbing (a goblin in cEmActJumpClimb was 2290 u under the host's place, cassardis GOG 2026-12-01)
     const char *an = g_shared ? action_name(em) : "";
+    if (g_shared && (slot.died || strstr(an, "Die"))) { // a dying enemy far below or above its host twin: why (known bug)
+        const EnemyState &hs = g_enemy_state[f.host_slot];
+        float hy = hs.pos[1], y = game::at<float>(em, 0x44);
+        static DWORD next_die_log = 0;
+        if (std::fabs(hy - y) > 300.f && (!next_die_log || int(now - next_die_log) >= 0)) {
+            next_die_log = (now + 500) | 1;
+            logf("net: enemy #%d %s dying here (%s, died %d) at y %.0f, host #%d y %.0f (died %d, state %lu ms old); +2104 %08X "
+                 "carried %d holder %d",
+                 i, slot.name, an, slot.died ? 1 : 0, y, f.host_slot, hy, hs.died ? 1 : 0, now - g_enemy_tick[f.host_slot],
+                 unsigned(game::at<uintptr_t>(em, 0x2104)), carried_here(em) ? 1 : 0, holder_of(em) ? 1 : 0);
+        }
+    }
     if (g_shared && (game::at<uintptr_t>(em, 0x2104) || carried_here(em) || holder_of(em) ||
                      strstr(an, "CliffHang") || strstr(an, "Climb"))) {
         LeaveCriticalSection(&g_enemy_lock);
