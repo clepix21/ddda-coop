@@ -65,6 +65,8 @@ Try
 If something goes wrong
 -----------------------
 - No Steam friend found in the game: be Steam friends, and in Dragon's Dogma.
+- Steam: "Host found" but no connection, or no host found: everyone's Steam status must be "Online",
+  not "Invisible" or "Offline" (Steam, Friends menu).
 - Direct IP, "No answer from the host": check the address, that the host loaded their game, and
   the host's UDP port 27101 (router, Windows firewall: allow DDDA.exe when Windows asks).
 - GOG, "Connection failed" when loading: press A or Enter, the game loads.

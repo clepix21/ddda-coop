@@ -122,6 +122,10 @@ screen › **Export the log**).
 **How do I go back to the normal game?** **Settings** › **Remove the mod**. You can also delete
 `dinput8.dll` and `coop.ini` from the game folder.
 
+**"Host found", but it never connects?** Everyone's Steam status must be **Online**, not
+**Invisible** or **Offline** (Steam › Friends): friends do not see an Invisible player in the game
+([#14](https://github.com/clepix21/ddda-coop/issues/14)).
+
 **Does it work outside Steam?** Yes, on the GOG version, by IP address (since 0.10.0). When loading a
 game, the GOG game may show "Connection failed" (GOG's pawn server): press A, the game loads.
 

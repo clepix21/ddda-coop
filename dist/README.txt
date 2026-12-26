@@ -56,6 +56,8 @@ After playing
 Good to know
 ------------
 - Alpha: keep copies of your saves.
+- Steam: everyone's Steam status must be "Online", not "Invisible" or "Offline": friends do not see
+  an Invisible player in the game. The launcher warns when it is.
 - If the game folder already has another dinput8.dll (another mod), it is not replaced. If that mod
   loads other DLLs (a DLL loader such as "dinput8.dll hooks"), DDDA Coop copies itself as
   coop_dinput8.dll: add that name to the loader's list in its .ini, then launch again. Otherwise

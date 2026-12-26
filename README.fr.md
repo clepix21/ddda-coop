@@ -125,6 +125,10 @@ dans `Documents\DDDA Coop\Sauvegardes`. Le jeu d'un invité ne sauvegarde jamais
 **Comment revenir au jeu normal ?** **Paramètres** › **Retirer le mod**. Tu peux aussi supprimer
 `dinput8.dll` et `coop.ini` du dossier du jeu.
 
+**« Hôte trouvé », mais ça ne se connecte jamais ?** Le statut Steam de chacun doit être **En ligne**,
+pas **Invisible** ni **Hors ligne** (Steam › Amis) : les amis ne voient pas un joueur invisible dans le
+jeu ([#14](https://github.com/clepix21/ddda-coop/issues/14)).
+
 **Ça marche hors de Steam ?** Oui, sur la version GOG, par adresse IP (depuis la 0.10.0). En chargeant
 une partie, le jeu GOG peut afficher « Échec de la connexion » (le serveur des pions de GOG) : appuie
 sur A, la partie se charge.
