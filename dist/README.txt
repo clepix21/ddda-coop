@@ -1,8 +1,8 @@
-DDDA Coop 0.11.4 (alpha) - online co-op for Dragon's Dogma: Dark Arisen (Steam or GOG, 2 to 4 players)
+DDDA Coop 0.11.5 (alpha) - online co-op for Dragon's Dogma: Dark Arisen (Steam or GOG, 2 to 4 players)
 =======================================================================================================
 
 Each player needs the game (Steam or GOG, current version) on their own PC, and this same mod
-version (0.11.4).
+version (0.11.5).
 - Steam: guests must be Steam friends with the host. No IP address or port to set.
 - GOG: players join by IP address (direct IP, UDP port 27101). See "GOG and direct IP" below.
 
@@ -63,6 +63,17 @@ Good to know
   coop_dinput8.dll: add that name to the loader's list in its .ini, then launch again. Otherwise
   move that dinput8.dll elsewhere first.
 
+What's new in 0.11.5
+--------------------
+- Fixed (issue #14): a guest whose Steam status was "Invisible" never got in ("Host found", then
+  nothing). The host now accepts its friends even when they are Invisible. The launcher also warns
+  when your own status is Invisible or Offline, and when the host does not answer.
+- Fixed: after a death and "Retry", monsters could stay unmatched between the host and a guest for
+  a few minutes (mostly on GOG). The mod now reads the part of the world you are in from the
+  minimap, which is right at once after a reload.
+- Players with 0.11.4 and 0.11.5 can still play together; the Invisible fix needs 0.11.5 for the
+  host, the retry fix for every player.
+
 What's new in 0.11.4
 --------------------
 - Fixed (issue #11): at the encampment, the training stuck: each player's lesson undid the other's.
@@ -76,8 +87,8 @@ What's new in 0.11.4
 - With another mod's DLL loader in the game folder (such as "dinput8.dll hooks"), DDDA Coop can be
   loaded by it as coop_dinput8.dll (see "Good to know"). Fixed: loaded that way, after other mods,
   the guests' pad could stop driving their own character.
-- Known issue: after a "Retry", a guest's monsters can, sometimes, stay unmatched with the host's
-  for a few minutes (about 2 runs in 5 in our tests). Still being worked on.
+- Known issue (fixed in 0.11.5): after a "Retry", a guest's monsters could stay unmatched with the
+  host's for a few minutes.
 - Players with 0.11.3 and 0.11.4 can still play together; the retry fix needs 0.11.4 for the guest.
 
 What's new in 0.11.3
