@@ -1384,6 +1384,14 @@ void on_log_line(const std::string &l)
         g_host_found = true;
         add_event(tr(L"Hôte trouvé, réception de son monde…"));
         set_state(tr(L"Hôte trouvé. Réception de son monde… Reste sur l'écran titre."), kMuted);
+    } else if (has("steam: own status is Invisible") || has("steam: own status is Offline")) { // issue #14
+        add_event(tr(L"Ton statut Steam est « Invisible » ou « Hors ligne » : tes amis ne te voient pas dans le jeu et la co-op ne se connecte pas. Mets-le sur « En ligne » dans Steam (menu Amis)."));
+        set_state(tr(L"Statut Steam « Invisible » : mets-le sur « En ligne »."), kBad);
+    } else if (has("steam: own status is Online again")) {
+        add_event(tr(L"Statut Steam : en ligne."));
+    } else if (has("steam: no answer from the host")) {
+        add_event(tr(L"L'hôte ne répond pas : vérifiez que vos deux statuts Steam sont « En ligne », pas « Invisible ». La connexion continue."));
+        set_state(tr(L"L'hôte ne répond pas : vos statuts Steam doivent être « En ligne »."), kBad);
     } else if (has("waiting for Steam")) {
         set_state(tr(L"En attente de Steam…"), kMuted);
     } else if (has("steam: link up")) {
