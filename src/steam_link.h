@@ -36,6 +36,7 @@ struct SteamFns {
     void (*RequestFriendRichPresence)(void *friends, uint64_t user) = nullptr; // optional (may be missing)
     bool (*CloseP2PSessionWithUser)(void *net, uint64_t user) = nullptr;                  // optional
     bool (*GetP2PSessionState)(void *net, uint64_t user, P2PSessionState *state) = nullptr; // optional
+    int (*GetPersonaState)(void *friends) = nullptr; // optional: 0 offline, 1 online ... 7 invisible
     // the launcher's salon (all optional): Steam names and avatars
     void *utils = nullptr;
     const char *(*GetPersonaName)(void *friends) = nullptr;

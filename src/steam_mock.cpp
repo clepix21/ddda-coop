@@ -3,7 +3,8 @@
 //   steam_mock=1, mock_id=<1..9> (own fake account), mock_friends=<ids, comma separated>,
 //   mock_dir=<folder shared by the copies, default ..\mock_steam>,
 //   mock_loss=<% of packets dropped>, mock_latency=<ms added on receive>, mock_jitter=<up to that many ms more,
-//   random per packet: packets come in bunches and out of order, as on the internet>.
+//   random per packet: packets come in bunches and out of order, as on the internet>,
+//   mock_invisible=1 (own Steam status Invisible: friends do not see this copy in the game).
 // What it copies from real Steam (what the link relies on):
 //  - packets from a user that was neither accepted nor sent to are held, not delivered;
 //  - unreliable packets over 1200 bytes are refused;
@@ -30,6 +31,7 @@ int g_friends[8];
 int g_nfriends = 0;
 char g_dir[MAX_PATH] = "..\\mock_steam";
 int g_loss = 0, g_latency = 0, g_jitter = 0;
+bool g_invisible = false;
 SOCKET g_sock = INVALID_SOCKET;
 bool g_accepted[16] = {}; // by mock id
 bool g_held_logged[16] = {};
@@ -204,6 +206,8 @@ bool m_SetRP(void *, const char *key, const char *value)
 {
     snprintf(g_rp_key, sizeof g_rp_key, "%s", key);
     snprintf(g_rp_value, sizeof g_rp_value, "%s", value);
+    if (g_invisible)
+        return true; // real Steam: an Invisible user is not seen in a game, its rich presence not passed on
     char path[MAX_PATH];
     presence_path(g_id, path, sizeof path);
     FILE *f = fopen(path, "w");
@@ -213,6 +217,8 @@ bool m_SetRP(void *, const char *key, const char *value)
     fclose(f);
     return true;
 }
+
+int m_PersonaState(void *) { return g_invisible ? 7 : 1; }
 
 const char *m_PersonaName(void *)
 {
@@ -274,6 +280,7 @@ bool steam_mock_fill(SteamFns &f)
             g_latency = atoi(buf);
         if (cfg_str("mock_jitter", buf, sizeof buf))
             g_jitter = atoi(buf);
+        g_invisible = cfg_str("mock_invisible", buf, sizeof buf) && atoi(buf) != 0;
         CreateDirectoryA(g_dir, nullptr);
         srand(GetTickCount());
         WSADATA wsa;
@@ -287,8 +294,8 @@ bool steam_mock_fill(SteamFns &f)
         a.sin_port = htons(u_short(27300 + g_id));
         if (bind(g_sock, reinterpret_cast<sockaddr *>(&a), sizeof a) != 0)
             logf("steam mock: bind 127.0.0.1:%d failed (%d)", 27300 + g_id, WSAGetLastError());
-        logf("steam mock: fake account %d, %d friend(s), loss %d%%, latency %d ms, jitter %d ms, presence in %s", g_id,
-             g_nfriends, g_loss, g_latency, g_jitter, g_dir);
+        logf("steam mock: fake account %d, %d friend(s), loss %d%%, latency %d ms, jitter %d ms, presence in %s%s", g_id,
+             g_nfriends, g_loss, g_latency, g_jitter, g_dir, g_invisible ? ", Invisible" : "");
     }
     f.net = f.user = f.friends = &g_id; // any non-null pointer
     f.GetSteamID = m_GetSteamID;
@@ -304,6 +311,7 @@ bool steam_mock_fill(SteamFns &f)
     f.SetRichPresence = m_SetRP;
     f.utils = &g_id;
     f.GetPersonaName = m_PersonaName;
+    f.GetPersonaState = m_PersonaState;
     f.GetFriendPersonaName = m_FriendPersonaName;
     f.GetMediumFriendAvatar = m_Avatar;
     f.GetImageSize = m_ImageSize;

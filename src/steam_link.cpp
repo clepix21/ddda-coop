@@ -46,6 +46,8 @@ bool g_ready = false;
 NetRole g_role = NET_OFF;
 uint64_t g_self = 0, g_fixed_peer = 0, g_peer = 0;
 DWORD g_next_try = 0;
+DWORD g_peer_since = 0; // guest: when it picked its host
+constexpr DWORD kNoAnswerMs = 20000;
 
 // Steam ids in the log: last 4 digits only.
 unsigned short_id(uint64_t id) { return unsigned(id % 10000); }
@@ -85,6 +87,8 @@ bool fill_real()
         reinterpret_cast<void *>(GetProcAddress(m, "SteamAPI_ISteamNetworking_CloseP2PSessionWithUser")));
     g_f.GetP2PSessionState = reinterpret_cast<decltype(g_f.GetP2PSessionState)>(
         reinterpret_cast<void *>(GetProcAddress(m, "SteamAPI_ISteamNetworking_GetP2PSessionState")));
+    g_f.GetPersonaState = reinterpret_cast<decltype(g_f.GetPersonaState)>(
+        reinterpret_cast<void *>(GetProcAddress(m, "SteamAPI_ISteamFriends_GetPersonaState")));
     // the launcher's salon: names and avatars (missing ones only leave the salon without them)
     auto opt = [&](const char *name, auto &out) {
         out = reinterpret_cast<std::remove_reference_t<decltype(out)>>(reinterpret_cast<void *>(GetProcAddress(m, name)));
@@ -173,6 +177,38 @@ void reset_quiet_sessions()
     }
 }
 
+DWORD heard_last(uint64_t id)
+{
+    for (const Heard &h : g_heard)
+        if (h.id == id)
+            return h.last_rx;
+    return 0;
+}
+
+// This player's own Steam status, logged when it changes. Invisible (or Offline): its friends do not see it in
+// the game nor its rich presence, so a host is not found and a guest is not answered (issue #14, 2026-12-25:
+// players spent 4 hours on it). The launcher shows it.
+void check_own_status()
+{
+    if (!g_f.GetPersonaState)
+        return;
+    static DWORD next = 0;
+    static int last = -1;
+    DWORD now = GetTickCount();
+    if (next && int(now - next) < 0)
+        return;
+    next = (now + 5000) | 1;
+    int st = g_f.GetPersonaState(g_f.friends);
+    bool hidden = st == 0 || st == 7;
+    if (last >= 0 && hidden == (last == 0 || last == 7))
+        return;
+    if (hidden)
+        logf("steam: own status is %s: friends cannot see this game, set it to Online in Steam", st == 7 ? "Invisible" : "Offline");
+    else if (last >= 0)
+        logf("steam: own status is Online again (%d)", st);
+    last = st;
+}
+
 } // namespace
 
 // Returns true once Steam is up; call again until it does.
@@ -226,8 +262,15 @@ void link_steam_tick()
             logf("steam: friends in Dragon's Dogma:%s", list.empty() ? " none" : list.c_str());
         }
     }
+    check_own_status();
     reset_quiet_sessions();
     if (g_role == NET_HOST) {
+        // every friend, also one not seen in the game: a guest whose Steam status is Invisible is not "in game"
+        // for its friends (issue #14: "Host found" and nothing more); its packets wait until they are accepted
+        int n = g_fixed_peer ? 0 : g_f.GetFriendCount(g_f.friends, kFriendFlagImmediate);
+        for (int i = 0; i < n; ++i)
+            if (uint64_t id = g_f.GetFriendByIndex(g_f.friends, i, kFriendFlagImmediate))
+                g_f.AcceptP2PSessionWithUser(g_f.net, id);
         for_each_candidate([](uint64_t id) {
             g_f.AcceptP2PSessionWithUser(g_f.net, id);
             // every friend in the game, not only those whose rich presence already says guest: Steam
@@ -240,6 +283,12 @@ void link_steam_tick()
     }
     if (g_peer) { // keep the session with the host accepted, and tell when nothing comes back
         g_f.AcceptP2PSessionWithUser(g_f.net, g_peer);
+        static uint64_t told = 0;
+        if (told != g_peer && !heard_last(g_peer) && int(now - g_peer_since) > int(kNoAnswerMs)) {
+            told = g_peer;
+            logf("steam: no answer from the host ...%04u for %lu s: both Steam statuses must be Online, not Invisible",
+                 short_id(g_peer), kNoAnswerMs / 1000);
+        }
         return;
     }
     for_each_candidate([](uint64_t id) {
@@ -248,6 +297,7 @@ void link_steam_tick()
         const char *rp = g_f.GetFriendRichPresence(g_f.friends, id, "ddda_coop");
         if (g_fixed_peer || (rp && strcmp(rp, "host") == 0)) {
             g_peer = id;
+            g_peer_since = GetTickCount() | 1;
             g_f.AcceptP2PSessionWithUser(g_f.net, id);
             logf("steam: host found, friend ...%04u", short_id(id));
         }
